@@ -23,7 +23,7 @@ jobs:
           export ANDROID_HOME=/usr/lib/android-sdk
           export ANDROID_SDK_ROOT=/usr/lib/android-sdk
           yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platform-tools" "platforms;android-33" "build-tools;33.0.2"
+          sdkmanager --sdk_root=/usr/lib/android-sdk "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest" "cmake;3.10.2.4988404" "ndk;23.2.8568313"
           mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
           curl -L --fail -o /tmp/godot-templates.tpz https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
           unzip -q /tmp/godot-templates.tpz -d /tmp/godot-templates
@@ -87,6 +87,16 @@ jobs:
           fi
       - name: Inspect source script and export APK
         run: |
+          # Android export requires ETC2/ASTC texture import support.
+          if grep -q '^\\[rendering\\]' "$PROJECT_DIR/project.godot"; then
+            if grep -q '^textures/vram_compression/import_etc2_astc=' "$PROJECT_DIR/project.godot"; then
+              sed -i 's/^textures\/vram_compression\/import_etc2_astc=.*/textures\/vram_compression\/import_etc2_astc=true/' "$PROJECT_DIR/project.godot"
+            else
+              sed -i '/^\\[rendering\\]/a textures/vram_compression/import_etc2_astc=true' "$PROJECT_DIR/project.godot"
+            fi
+          else
+            printf '\\n[rendering]\\ntextures/vram_compression/import_etc2_astc=true\\n' >> "$PROJECT_DIR/project.godot"
+          fi
           mkdir -p "$PROJECT_DIR/build"
           echo "===== Fix typed touch delta ====="
           sed -i 's/var delta := event.position - look_last/var delta: Vector2 = event.position - look_last/' "$PROJECT_DIR/scripts/MobileControls.gd"
