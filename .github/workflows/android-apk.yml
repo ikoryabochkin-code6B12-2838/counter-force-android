@@ -1,0 +1,86 @@
+name: Build COUNTER-FORCE Android APK
+
+on:
+  workflow_dispatch:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - name: Prepare tools
+        run: |
+          apt-get update
+          apt-get install -y unzip gh
+      - name: Download project ZIP from the latest GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir -p /tmp/project-archive
+          gh release download --repo "$GH_REPO" --pattern '*.zip' --dir /tmp/project-archive
+          ARCHIVE="$(find /tmp/project-archive -maxdepth 1 -name '*.zip' | head -n 1)"
+          test -n "$ARCHIVE"
+          unzip -q "$ARCHIVE" -d "$GITHUB_WORKSPACE"
+      - name: Locate Godot project
+        run: |
+          PROJECT_FILE="$(find "$GITHUB_WORKSPACE" -name project.godot -type f | head -n 1)"
+          test -n "$PROJECT_FILE"
+          echo "PROJECT_DIR=$(dirname "$PROJECT_FILE")" >> "$GITHUB_ENV"
+      - name: Configure Android export preset if missing
+        run: |
+          if [ ! -f "$PROJECT_DIR/export_presets.cfg" ]; then
+            cat > "$PROJECT_DIR/export_presets.cfg" <<'EOF'
+          [preset.0]
+          name="Android"
+          platform="Android"
+          runnable=true
+          dedicated_server=false
+          custom_features=""
+          export_filter="all_resources"
+          include_filter=""
+          exclude_filter=""
+          export_path="build/COUNTER-FORCE.apk"
+          encryption_include_filters=""
+          encryption_exclude_filters=""
+          encrypt_pck=false
+          encrypt_directory=false
+
+          [preset.0.options]
+          custom_template/debug=""
+          custom_template/release=""
+          gradle_build/use_gradle_build=false
+          gradle_build/export_format=0
+          architectures/armeabi-v7a=false
+          architectures/arm64-v8a=true
+          architectures/x86=false
+          architectures/x86_64=false
+          package/unique_name="com.counterforce.game"
+          package/name="COUNTER-FORCE"
+          package/signed=true
+          version/code=1
+          version/name="1.0"
+          screen/immersive_mode=true
+          permissions/internet=true
+          EOF
+          fi
+      - name: Import project and export APK
+        run: |
+          mkdir -p "$PROJECT_DIR/build"
+          cd "$PROJECT_DIR"
+          godot --headless --editor --path . --quit
+          godot --headless --path . --export-debug "Android" build/COUNTER-FORCE.apk
+          test -s build/COUNTER-FORCE.apk
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: COUNTER-FORCE-Android
+          path: ${{ env.PROJECT_DIR }}/build/COUNTER-FORCE.apk
+          if-no-files-found: error
+          retention-days: 14
