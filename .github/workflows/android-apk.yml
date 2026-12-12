@@ -88,8 +88,9 @@ jobs:
       - name: Inspect source script and export APK
         run: |
           mkdir -p "$PROJECT_DIR/build"
-          echo "===== MobileControls.gd lines 60-80 ====="
-          nl -ba "$PROJECT_DIR/scripts/MobileControls.gd" | sed -n '60,80p'
+          echo "===== Fix typed touch delta ====="
+          sed -i 's/var delta := event.position - look_last/var delta: Vector2 = event.position - look_last/' "$PROJECT_DIR/scripts/MobileControls.gd"
+          grep -n "delta" "$PROJECT_DIR/scripts/MobileControls.gd"
           cd "$PROJECT_DIR"
           godot --headless --editor --path . --quit
           godot --headless --path . --export-debug "Android" build/COUNTER-FORCE.apk
