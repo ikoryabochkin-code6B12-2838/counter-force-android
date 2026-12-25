@@ -76,15 +76,19 @@ func _build_ui() -> void:
 	sensitivity_slider.value = 0.0022
 	sensitivity_slider.value_changed.connect(_on_sensitivity_changed)
 	controls.add_child(sensitivity_slider)
-	var graphics_head := _heading("GRAPHICS PRESET")
+	var graphics_head := _heading("GRAPHICS QUALITY")
 	controls.add_child(graphics_head)
 	graphics_option = OptionButton.new()
-	graphics_option.add_item("PERFORMANCE", 0)
-	graphics_option.add_item("BALANCED", 1)
-	graphics_option.add_item("QUALITY", 2)
+	graphics_option.add_item("MINIMUM", 0)
+	graphics_option.add_item("MEDIUM", 1)
+	graphics_option.add_item("MAXIMUM", 2)
 	graphics_option.select(1)
 	graphics_option.item_selected.connect(_on_graphics_changed)
 	controls.add_child(graphics_option)
+	var graphics_note := _value_label()
+	graphics_note.text = "MINIMUM: без теней • MEDIUM: динамические тени • MAXIMUM: дальние тени, SSAO и свечение."
+	graphics_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	controls.add_child(graphics_note)
 	controls.add_child(_heading("FIRST-PERSON HANDS"))
 	hand_color_option = OptionButton.new()
 	for item in ["COSMETIC COLOR", "OLIVE", "BLACK", "SAND", "BLUE", "RED"]:
