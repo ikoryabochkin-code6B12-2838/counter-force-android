@@ -224,6 +224,11 @@ func _build_hud() -> void:
 	ammo_label.position = Vector2(160, 16)
 	bottom.add_child(ammo_label)
 
+	var restart_btn := _make_button("RESTART", Vector2(-132, 18), Vector2(112, 42), root)
+	restart_btn.anchor_left = 1.0
+	restart_btn.anchor_right = 1.0
+	restart_btn.pressed.connect(func(): get_tree().reload_current_scene())
+
 	message_label = _label("TRAINING YARD  •  ELIMINATE THE HOSTILES", 16, Color("#e6eef4"))
 	message_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	message_label.position = Vector2(-220, 82)
@@ -342,7 +347,7 @@ func _update_bots(delta: float) -> void:
 				health = maxi(0, health - 5)
 				clock = 2.2
 				if health == 0:
-					message_label.text = "YOU ARE DOWN  •  RESTART THE ROUND"
+					message_label.text = "YOU ARE DOWN  •  TAP RESTART"
 			bot.set_meta("attack_clock", clock)
 		bot.velocity.y = -0.5
 		bot.move_and_slide()
