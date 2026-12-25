@@ -55,6 +55,9 @@ func _build_world() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color("#9bb4c7")
 	environment.ambient_light_energy = 0.55
+	environment.fog_enabled = true
+	environment.fog_light_color = Color("#9aa9a6")
+	environment.fog_density = 0.006
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.environment = environment
 	add_child(env)
@@ -81,6 +84,15 @@ func _build_world() -> void:
 	_box("South cover B", Vector3(8, 0.8, 17), Vector3(4, 1.6, 2), Color("#777b72"))
 	_box("West barrier", Vector3(-19, 1.0, 2), Vector3(2, 2, 8), Color("#6d716a"))
 	_box("East barrier", Vector3(19, 1.0, -2), Vector3(2, 2, 8), Color("#6d716a"))
+	_box("West spawn pad", Vector3(-20, 0.025, 20), Vector3(9, 0.05, 8), Color("#344e57"))
+	_box("East spawn pad", Vector3(20, 0.025, -20), Vector3(9, 0.05, 8), Color("#5b473a"))
+	for lane in range(7):
+		_box("Lane marking %d" % lane, Vector3(-3.8, 0.012, -21.0 + lane * 6.8), Vector3(0.12, 0.025, 2.2), Color("#b7b7a0"))
+		_box("Lane marking B %d" % lane, Vector3(3.8, 0.012, -21.0 + lane * 6.8), Vector3(0.12, 0.025, 2.2), Color("#b7b7a0"))
+	for i in range(6):
+		var crate_x := -18.0 + float(i % 3) * 18.0
+		var crate_z := -8.0 + float(i / 3) * 16.0
+		_box("Supply crate %d" % i, Vector3(crate_x, 0.65, crate_z), Vector3(1.4, 1.3, 1.4), Color("#806b4d"))
 
 	for i in range(12):
 		var x := -21.0 + float(i % 4) * 14.0
