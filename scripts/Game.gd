@@ -472,7 +472,7 @@ func _physics_process(delta: float) -> void:
 	for arm in view_arms:
 		if is_instance_valid(arm):
 			arm.scale = Vector3.ONE * hand_scale
-			arm.position.x += (hand_offset_x - arm.get_meta("base_x")) * 0.08
+			arm.position.x = float(arm.get_meta("base_x")) + hand_offset_x
 			arm.position.y = float(arm.get_meta("base_y")) + hand_offset_y
 	_update_bots(delta)
 
