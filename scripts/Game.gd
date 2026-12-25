@@ -30,6 +30,8 @@ var score_label: Label
 var timer_label: Label
 var message_label: Label
 var fire_button: Button
+var muzzle_light: OmniLight3D
+var muzzle_timer: Timer
 var fire_held := false
 var mobile_mode := false
 var material_cache: Dictionary = {}
@@ -162,6 +164,34 @@ func _build_player() -> void:
 	weapon_mat.roughness = 0.3
 	weapon.material_override = weapon_mat
 	camera.add_child(weapon)
+	var barrel := MeshInstance3D.new()
+	var barrel_mesh := CylinderMesh.new()
+	barrel_mesh.top_radius = 0.035
+	barrel_mesh.bottom_radius = 0.035
+	barrel_mesh.height = 0.34
+	barrel.mesh = barrel_mesh
+	barrel.rotation_degrees.x = 90
+	barrel.position = Vector3(0.28, -0.22, -0.94)
+	barrel.material_override = weapon_mat
+	camera.add_child(barrel)
+	var sight := MeshInstance3D.new()
+	var sight_mesh := BoxMesh.new()
+	sight_mesh.size = Vector3(0.08, 0.09, 0.12)
+	sight.mesh = sight_mesh
+	sight.position = Vector3(0.28, -0.12, -0.56)
+	sight.material_override = weapon_mat
+	camera.add_child(sight)
+	muzzle_light = OmniLight3D.new()
+	muzzle_light.position = Vector3(0.28, -0.22, -1.12)
+	muzzle_light.light_color = Color("#ffcf83")
+	muzzle_light.light_energy = 0.0
+	muzzle_light.omni_range = 3.5
+	camera.add_child(muzzle_light)
+	muzzle_timer = Timer.new()
+	muzzle_timer.one_shot = true
+	muzzle_timer.wait_time = 0.055
+	muzzle_timer.timeout.connect(func(): muzzle_light.light_energy = 0.0)
+	add_child(muzzle_timer)
 	add_child(player)
 
 func _build_bots() -> void:
@@ -374,6 +404,9 @@ func _try_fire() -> void:
 			_reload()
 		return
 	ammo -= 1
+	if is_instance_valid(muzzle_light):
+		muzzle_light.light_energy = 2.0
+		muzzle_timer.start()
 	fire_cooldown = 0.115
 	var query := PhysicsRayQueryParameters3D.create(camera.global_position, camera.global_position - camera.global_transform.basis.z * 120.0)
 	query.exclude = [player]
