@@ -29,7 +29,7 @@ func _build_menu() -> void:
 	title.add_theme_color_override("font_color", Color("#f4f8ff"))
 	root.add_child(title)
 	var sub := Label.new()
-	sub.text = "TACTICAL FPS • MOBILE BUILD"
+	sub.text = "TACTICAL FPS • WINDOWS PC BUILD"
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sub.add_theme_font_size_override("font_size", 17)
 	sub.add_theme_color_override("font_color", Color("#7faec5"))
