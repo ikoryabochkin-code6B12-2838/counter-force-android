@@ -56,6 +56,7 @@ func _build_menu() -> void:
 	panel.add_child(buttons)
 	_add_button(buttons, "PLAY TRAINING", _start_game, true)
 	_add_button(buttons, "COLLECTION", _collection, false)
+	_add_button(buttons, "PROFILE", _profile, false)
 	_add_button(buttons, "SETTINGS", _settings, false)
 	_add_button(buttons, "ABOUT", _about, false)
 	var status := Label.new()
@@ -92,8 +93,11 @@ func _start_game() -> void:
 func _collection() -> void:
 	get_tree().change_scene_to_file("res://scenes/Collection.tscn")
 
+func _profile() -> void:
+	get_tree().change_scene_to_file("res://scenes/Profile.tscn")
+
 func _settings() -> void:
-	_set_status("Settings are planned for the next milestone.")
+	get_tree().change_scene_to_file("res://scenes/Settings.tscn")
 
 func _about() -> void:
 	_set_status("RESTRIKE — independent tactical FPS prototype.")
