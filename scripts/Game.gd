@@ -88,10 +88,10 @@ func _build_world() -> void:
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color("#9bb4c7")
-	environment.ambient_light_energy = 0.55
+	environment.ambient_light_energy = 0.4 if graphics_preset == 0 else (0.72 if graphics_preset == 2 else 0.55)
 	environment.fog_enabled = true
 	environment.fog_light_color = Color("#9aa9a6")
-	environment.fog_density = 0.006 if selected_map != "frost" else 0.012
+	environment.fog_density = (0.004 if graphics_preset == 0 else (0.008 if graphics_preset == 2 else 0.006)) if selected_map != "frost" else (0.008 if graphics_preset == 0 else 0.012)
 	if selected_map == "frost":
 		environment.fog_light_color = Color("#b9d0d9")
 	elif selected_map == "ruins":
@@ -659,7 +659,7 @@ func _add_bot_part(parent: Node3D, pos: Vector3, dimensions: Vector3, tint: Colo
 	parent.add_child(part)
 
 func _show_results(result_title: String) -> void:
-	if get_node_or_null("MatchResults") != null:
+	if hud.get_node_or_null("MatchResults") != null:
 		return
 	var overlay := Control.new()
 	overlay.name = "MatchResults"
