@@ -46,9 +46,14 @@ func _build_ui() -> void:
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	panel.add_theme_stylebox_override("panel", _panel_style())
 	root.add_child(panel)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
 	var controls := VBoxContainer.new()
-	controls.add_theme_constant_override("separation", 20)
-	panel.add_child(controls)
+	controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	controls.add_theme_constant_override("separation", 12)
+	scroll.add_child(controls)
 	var volume_head := _heading("MASTER VOLUME")
 	controls.add_child(volume_head)
 	volume_value = _value_label()
