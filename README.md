@@ -15,8 +15,8 @@ An original mobile tactical FPS prototype built with Godot 4.3.
 
 ## Controls
 
-- Desktop: WASD to move, mouse to look, left mouse button to fire, Shift to sprint, R to reload, Space to jump.
-- Android: drag on the left half to move, drag on the right half to look; use on-screen Fire, Reload and Jump buttons.
+- Desktop: WASD to move, mouse to look, left mouse button to fire, Shift to sprint, Ctrl to crouch, R to reload, Space to jump.
+- Android: drag on the left half to move, drag on the right half to look; use on-screen Fire, Reload, Jump, Sprint and Crouch buttons.
 
 ## Build
 
