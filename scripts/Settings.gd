@@ -3,8 +3,12 @@ extends Control
 const SAVE_PATH := "user://restrike_settings.cfg"
 var sensitivity_slider: HSlider
 var volume_slider: HSlider
+var music_slider: HSlider
+var effects_slider: HSlider
 var sensitivity_value: Label
 var volume_value: Label
+var music_value: Label
+var effects_value: Label
 var graphics_option: OptionButton
 var hand_color_option: OptionButton
 var hand_scale_slider: HSlider
@@ -14,6 +18,7 @@ var crosshair_color_option: OptionButton
 var crosshair_size_slider: HSlider
 
 func _ready() -> void:
+	_ensure_audio_buses()
 	_build_ui()
 	_load_settings()
 
@@ -65,6 +70,18 @@ func _build_ui() -> void:
 	volume_slider.value = 0.8
 	volume_slider.value_changed.connect(_on_volume_changed)
 	controls.add_child(volume_slider)
+	controls.add_child(_heading("MUSIC VOLUME"))
+	music_value = _value_label()
+	controls.add_child(music_value)
+	music_slider = _make_slider(0.0, 1.0, 0.01, 0.8)
+	music_slider.value_changed.connect(_on_music_changed)
+	controls.add_child(music_slider)
+	controls.add_child(_heading("SOUND EFFECTS VOLUME"))
+	effects_value = _value_label()
+	controls.add_child(effects_value)
+	effects_slider = _make_slider(0.0, 1.0, 0.01, 1.0)
+	effects_slider.value_changed.connect(_on_effects_changed)
+	controls.add_child(effects_slider)
 	var sensitivity_head := _heading("MOUSE SENSITIVITY")
 	controls.add_child(sensitivity_head)
 	sensitivity_value = _value_label()
@@ -128,6 +145,8 @@ func _load_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SAVE_PATH) == OK:
 		volume_slider.value = float(cfg.get_value("audio", "master", 0.8))
+		music_slider.value = float(cfg.get_value("audio", "music", 0.8))
+		effects_slider.value = float(cfg.get_value("audio", "effects", 1.0))
 		sensitivity_slider.value = float(cfg.get_value("controls", "sensitivity", 0.0022))
 		graphics_option.select(int(cfg.get_value("graphics", "preset", 1)))
 		hand_color_option.select(int(cfg.get_value("hands", "color_index", 0)))
@@ -140,6 +159,8 @@ func _load_settings() -> void:
 		_on_volume_changed(volume_slider.value)
 		_on_sensitivity_changed(sensitivity_slider.value)
 	_apply_volume(volume_slider.value)
+	_apply_bus_volume("Music", music_slider.value)
+	_apply_bus_volume("SFX", effects_slider.value)
 	_update_labels()
 
 func _on_volume_changed(value: float) -> void:
@@ -148,8 +169,32 @@ func _on_volume_changed(value: float) -> void:
 	_update_labels()
 
 func _apply_volume(value: float) -> void:
-	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(value, 0.001)))
-	AudioServer.set_bus_mute(0, value <= 0.001)
+	_apply_bus_volume("Master", value)
+
+func _on_music_changed(value: float) -> void:
+	_apply_bus_volume("Music", value)
+	_save_settings()
+	_update_labels()
+
+func _on_effects_changed(value: float) -> void:
+	_apply_bus_volume("SFX", value)
+	_save_settings()
+	_update_labels()
+
+func _apply_bus_volume(bus_name: String, value: float) -> void:
+	var bus_index := AudioServer.get_bus_index(bus_name)
+	if bus_index < 0:
+		return
+	AudioServer.set_bus_volume_db(bus_index, linear_to_db(maxf(value, 0.001)))
+	AudioServer.set_bus_mute(bus_index, value <= 0.001)
+
+func _ensure_audio_buses() -> void:
+	for bus_name in ["Music", "SFX"]:
+		if AudioServer.get_bus_index(bus_name) < 0:
+			var bus_index := AudioServer.bus_count
+			AudioServer.add_bus(bus_index)
+			AudioServer.set_bus_name(bus_index, bus_name)
+			AudioServer.set_bus_send(bus_index, "Master")
 
 func _on_any_setting_changed(_value: Variant) -> void:
 	_save_settings()
@@ -164,6 +209,8 @@ func _on_sensitivity_changed(_value: float) -> void:
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("audio", "master", volume_slider.value)
+	cfg.set_value("audio", "music", music_slider.value)
+	cfg.set_value("audio", "effects", effects_slider.value)
 	cfg.set_value("controls", "sensitivity", sensitivity_slider.value)
 	cfg.set_value("graphics", "preset", graphics_option.selected)
 	cfg.set_value("hands", "color_index", hand_color_option.selected)
@@ -181,9 +228,15 @@ func _update_labels() -> void:
 		volume_value.text = "%d%%" % int(volume_slider.value * 100.0)
 	if is_instance_valid(sensitivity_value):
 		sensitivity_value.text = "%.4f" % sensitivity_slider.value
+	if is_instance_valid(music_value):
+		music_value.text = "%d%%" % int(music_slider.value * 100.0)
+	if is_instance_valid(effects_value):
+		effects_value.text = "%d%%" % int(effects_slider.value * 100.0)
 
 func _reset_defaults() -> void:
 	volume_slider.value = 0.8
+	music_slider.value = 0.8
+	effects_slider.value = 1.0
 	sensitivity_slider.value = 0.0022
 	graphics_option.select(1)
 	hand_color_option.select(0)
@@ -193,6 +246,8 @@ func _reset_defaults() -> void:
 	crosshair_color_option.select(0)
 	crosshair_size_slider.value = 28
 	_on_volume_changed(volume_slider.value)
+	_on_music_changed(music_slider.value)
+	_on_effects_changed(effects_slider.value)
 	_on_sensitivity_changed(sensitivity_slider.value)
 
 func _heading(value: String) -> Label:
