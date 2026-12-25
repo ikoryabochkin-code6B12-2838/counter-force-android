@@ -7,6 +7,8 @@ const LOOK_SENS := 0.0022
 
 var player: CharacterBody3D
 var camera: Camera3D
+var player_capsule: CapsuleShape3D
+var player_collision: CollisionShape3D
 var hud: CanvasLayer
 var health := 100
 var ammo := 30
@@ -34,6 +36,7 @@ var muzzle_light: OmniLight3D
 var muzzle_timer: Timer
 var fire_held := false
 var sprint_held := false
+var crouch_held := false
 var mobile_mode := false
 var material_cache: Dictionary = {}
 
@@ -148,6 +151,8 @@ func _build_player() -> void:
 	shape.radius = 0.38
 	shape.height = 1.9
 	capsule.shape = shape
+	player_capsule = shape
+	player_collision = capsule
 	player.add_child(capsule)
 	camera = Camera3D.new()
 	camera.position = Vector3(0, 0.58, 0)
@@ -317,6 +322,14 @@ func _build_hud() -> void:
 	sprint_btn.button_down.connect(func(): sprint_held = true)
 	sprint_btn.button_up.connect(func(): sprint_held = false)
 
+	var crouch_btn := _make_button("CROUCH", Vector2(-270, -210), Vector2(100, 48), root)
+	crouch_btn.anchor_left = 1.0
+	crouch_btn.anchor_right = 1.0
+	crouch_btn.anchor_top = 1.0
+	crouch_btn.anchor_bottom = 1.0
+	crouch_btn.button_down.connect(func(): crouch_held = true)
+	crouch_btn.button_up.connect(func(): crouch_held = false)
+
 	var hint := _label("MOVE: WASD / LEFT TOUCH     LOOK: MOUSE / RIGHT TOUCH", 12, Color("#93a9b9"))
 	hint.position = Vector2(18, 728)
 	root.add_child(hint)
@@ -370,7 +383,13 @@ func _physics_process(delta: float) -> void:
 		input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := (player.transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 	var speed := PLAYER_SPEED
-	if Input.is_key_pressed(KEY_SHIFT) or sprint_held:
+	var crouching := crouch_held or Input.is_key_pressed(KEY_CTRL)
+	player_capsule.height = 1.25 if crouching else 1.9
+	player_collision.position.y = -0.28 if crouching else 0.0
+	camera.position.y = 0.28 if crouching else 0.58
+	if crouching:
+		speed *= 0.55
+	elif Input.is_key_pressed(KEY_SHIFT) or sprint_held:
 		speed *= 1.35
 	player.velocity.x = direction.x * speed
 	player.velocity.z = direction.z * speed
