@@ -33,6 +33,7 @@ var fire_button: Button
 var muzzle_light: OmniLight3D
 var muzzle_timer: Timer
 var fire_held := false
+var sprint_held := false
 var mobile_mode := false
 var material_cache: Dictionary = {}
 
@@ -308,6 +309,14 @@ func _build_hud() -> void:
 	jump_btn.anchor_bottom = 1.0
 	jump_btn.pressed.connect(_jump)
 
+	var sprint_btn := _make_button("SPRINT", Vector2(-270, -275), Vector2(100, 54), root)
+	sprint_btn.anchor_left = 1.0
+	sprint_btn.anchor_right = 1.0
+	sprint_btn.anchor_top = 1.0
+	sprint_btn.anchor_bottom = 1.0
+	sprint_btn.button_down.connect(func(): sprint_held = true)
+	sprint_btn.button_up.connect(func(): sprint_held = false)
+
 	var hint := _label("MOVE: WASD / LEFT TOUCH     LOOK: MOUSE / RIGHT TOUCH", 12, Color("#93a9b9"))
 	hint.position = Vector2(18, 728)
 	root.add_child(hint)
@@ -361,7 +370,7 @@ func _physics_process(delta: float) -> void:
 		input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := (player.transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 	var speed := PLAYER_SPEED
-	if Input.is_key_pressed(KEY_SHIFT):
+	if Input.is_key_pressed(KEY_SHIFT) or sprint_held:
 		speed *= 1.35
 	player.velocity.x = direction.x * speed
 	player.velocity.z = direction.z * speed
