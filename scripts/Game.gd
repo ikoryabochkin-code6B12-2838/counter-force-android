@@ -90,6 +90,12 @@ func _build_world() -> void:
 	var sky_mat := ProceduralSkyMaterial.new()
 	sky_mat.sky_top_color = Color("#182d43")
 	sky_mat.sky_horizon_color = Color("#a4a18d")
+	if selected_map == "frost":
+		sky_mat.sky_top_color = Color("#203c55")
+		sky_mat.sky_horizon_color = Color("#c1d5d8")
+	elif selected_map == "ruins":
+		sky_mat.sky_top_color = Color("#493c34")
+		sky_mat.sky_horizon_color = Color("#d0a879")
 	sky_mat.ground_bottom_color = Color("#1b2528")
 	sky_mat.ground_horizon_color = Color("#6c776d")
 	sky.sky_material = sky_mat
@@ -114,12 +120,14 @@ func _build_world() -> void:
 
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -32, 0)
-	sun.light_energy = 1.35
+	sun.light_energy = 1.35 if selected_map != "ruins" else 1.55
+	sun.light_color = Color("#c8e5f2") if selected_map == "frost" else (Color("#ffd3a0") if selected_map == "ruins" else Color("#fff1d4"))
 	sun.shadow_enabled = graphics_preset >= 1
 	sun.directional_shadow_max_distance = 85.0 if graphics_preset == 2 else 42.0
 	sun.shadow_bias = 0.035 if graphics_preset == 2 else 0.055
 	sun.shadow_normal_bias = 1.2 if graphics_preset == 2 else 1.8
-	sun.light_angular_distance = 0.35 if graphics_preset == 2 else 0.0
+	sun.light_angular_distance = 0.45 if graphics_preset == 2 else 0.0
+	_build_map_lighting()
 	add_child(sun)
 
 	_box("Ground", Vector3(0, -0.5, 0), Vector3(54, 1, 54), ground_tint)
@@ -160,6 +168,19 @@ func _build_world() -> void:
 		_box("Pillar_%02d" % i, Vector3(x, 1.5, z), Vector3(1.2, 3, 1.2), Color("#343f46"))
 	_build_map_details(ground_tint, cover_tint)
 
+
+func _build_map_lighting() -> void:
+	if graphics_preset < 2:
+		return
+	var light_color := Color("#9bdcf2") if selected_map == "frost" else (Color("#ffc58c") if selected_map == "ruins" else Color("#c5f2d5"))
+	for i in range(3):
+		var area_light := OmniLight3D.new()
+		area_light.position = Vector3(-16.0 + float(i) * 16.0, 5.5, -15.0 if i % 2 == 0 else 15.0)
+		area_light.light_color = light_color
+		area_light.light_energy = 0.55
+		area_light.omni_range = 11.0
+		area_light.shadow_enabled = i == 1
+		add_child(area_light)
 
 func _build_map_details(ground_tint: Color, cover_tint: Color) -> void:
 	# Decorative perimeter, layered structures and landmark silhouettes.
@@ -226,6 +247,7 @@ func _add_prop(label: String, pos: Vector3, dimensions: Vector3, tint: Color, sh
 		mesh.size = dimensions
 		prop.mesh = mesh
 	prop.position = pos
+	prop.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if graphics_preset >= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	prop.scale = Vector3.ONE if shape_kind != "rock" else Vector3(dimensions.x, dimensions.y, dimensions.z)
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = tint
