@@ -7,6 +7,9 @@ var look_sens := 0.0022
 const SETTINGS_PATH := "user://restrike_settings.cfg"
 const PROFILE_PATH := "user://restrike_profile.cfg"
 var result_saved := false
+var selected_map := "yard"
+var graphics_preset := 1
+var equipped_cosmetic := "urban_ops"
 
 var player: CharacterBody3D
 var camera: Camera3D
@@ -58,6 +61,20 @@ func _ready() -> void:
 	set_physics_process(true)
 
 func _build_world() -> void:
+	var map_cfg := ConfigFile.new()
+	if map_cfg.load("user://restrike_map.cfg") == OK:
+		selected_map = str(map_cfg.get_value("map", "selected", "yard"))
+	var ground_tint := Color("#59645c")
+	var wall_tint := Color("#46525a")
+	var cover_tint := Color("#777b72")
+	if selected_map == "frost":
+		ground_tint = Color("#8b9fa5")
+		wall_tint = Color("#526c7b")
+		cover_tint = Color("#aebfc2")
+	elif selected_map == "ruins":
+		ground_tint = Color("#927b60")
+		wall_tint = Color("#665443")
+		cover_tint = Color("#a38a68")
 	var env := WorldEnvironment.new()
 	var environment := Environment.new()
 	environment.background_mode = Environment.BG_SKY
@@ -74,7 +91,11 @@ func _build_world() -> void:
 	environment.ambient_light_energy = 0.55
 	environment.fog_enabled = true
 	environment.fog_light_color = Color("#9aa9a6")
-	environment.fog_density = 0.006
+	environment.fog_density = 0.006 if selected_map != "frost" else 0.012
+	if selected_map == "frost":
+		environment.fog_light_color = Color("#b9d0d9")
+	elif selected_map == "ruins":
+		environment.fog_light_color = Color("#c5a783")
 	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	env.environment = environment
 	add_child(env)
@@ -82,24 +103,25 @@ func _build_world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -32, 0)
 	sun.light_energy = 1.35
-	sun.shadow_enabled = true
+	sun.shadow_enabled = graphics_preset > 0
+	sun.directional_shadow_max_distance = 55.0 if graphics_preset == 2 else 35.0
 	add_child(sun)
 
-	_box("Ground", Vector3(0, -0.5, 0), Vector3(54, 1, 54), Color("#59645c"))
-	_box("North wall", Vector3(0, 2, -27), Vector3(54, 4, 1), Color("#46525a"))
+	_box("Ground", Vector3(0, -0.5, 0), Vector3(54, 1, 54), ground_tint)
+	_box("North wall", Vector3(0, 2, -27), Vector3(54, 4, 1), wall_tint)
 	_box("South wall", Vector3(0, 2, 27), Vector3(54, 4, 1), Color("#46525a"))
-	_box("West wall", Vector3(-27, 2, 0), Vector3(1, 4, 54), Color("#46525a"))
+	_box("West wall", Vector3(-27, 2, 0), Vector3(1, 4, 54), wall_tint)
 	_box("East wall", Vector3(27, 2, 0), Vector3(1, 4, 54), Color("#46525a"))
 
 	# Two-lane training yard with cover, passages and raised platforms.
 	_box("Central divider", Vector3(0, 1.1, 0), Vector3(2.2, 2.2, 18), Color("#70746d"))
 	_box("West container", Vector3(-12, 1.2, -7), Vector3(7, 2.4, 4), Color("#31586a"))
 	_box("East container", Vector3(12, 1.2, 7), Vector3(7, 2.4, 4), Color("#76563e"))
-	_box("North cover A", Vector3(-8, 0.8, -17), Vector3(4, 1.6, 2), Color("#777b72"))
+	_box("North cover A", Vector3(-8, 0.8, -17), Vector3(4, 1.6, 2), cover_tint)
 	_box("North cover B", Vector3(8, 0.8, -17), Vector3(4, 1.6, 2), Color("#777b72"))
 	_box("South cover A", Vector3(-8, 0.8, 17), Vector3(4, 1.6, 2), Color("#777b72"))
 	_box("South cover B", Vector3(8, 0.8, 17), Vector3(4, 1.6, 2), Color("#777b72"))
-	_box("West barrier", Vector3(-19, 1.0, 2), Vector3(2, 2, 8), Color("#6d716a"))
+	_box("West barrier", Vector3(-19, 1.0, 2), Vector3(2, 2, 8), cover_tint)
 	_box("East barrier", Vector3(19, 1.0, -2), Vector3(2, 2, 8), Color("#6d716a"))
 	_box("West spawn pad", Vector3(-20, 0.025, 20), Vector3(9, 0.05, 8), Color("#344e57"))
 	_box("East spawn pad", Vector3(20, 0.025, -20), Vector3(9, 0.05, 8), Color("#5b473a"))
@@ -111,6 +133,12 @@ func _build_world() -> void:
 		var crate_z := -8.0 + float(i / 3) * 16.0
 		_box("Supply crate %d" % i, Vector3(crate_x, 0.65, crate_z), Vector3(1.4, 1.3, 1.4), Color("#806b4d"))
 
+	if selected_map == "frost":
+		_box("Ice ridge A", Vector3(-18, 0.55, 0), Vector3(3, 1.1, 12), Color("#b7d3dc"))
+		_box("Ice ridge B", Vector3(18, 0.55, 0), Vector3(3, 1.1, 12), Color("#a8c8d4"))
+	elif selected_map == "ruins":
+		_box("Broken ruin A", Vector3(-15, 1.1, 0), Vector3(2, 2.2, 13), Color("#8c7254"))
+		_box("Broken ruin B", Vector3(15, 1.1, 0), Vector3(2, 2.2, 13), Color("#9a805e"))
 	for i in range(12):
 		var x := -21.0 + float(i % 4) * 14.0
 		var z := -21.0 + float(i / 4) * 20.0
@@ -150,6 +178,9 @@ func _box(label: String, pos: Vector3, size: Vector3, tint: Color) -> void:
 	add_child(body)
 
 func _build_player() -> void:
+	var cosmetic_cfg := ConfigFile.new()
+	if cosmetic_cfg.load("user://restrike_cosmetics.cfg") == OK:
+		equipped_cosmetic = str(cosmetic_cfg.get_value("cosmetics", "equipped", "urban_ops"))
 	player = CharacterBody3D.new()
 	player.name = "Player"
 	player.position = Vector3(0, 1.05, 20)
@@ -179,6 +210,9 @@ func _build_player() -> void:
 	weapon_mat.roughness = 0.3
 	weapon.material_override = weapon_mat
 	camera.add_child(weapon)
+	var glove_color := _equipped_color()
+	_add_view_arm(camera, Vector3(-0.28, -0.32, -0.42), glove_color)
+	_add_view_arm(camera, Vector3(0.02, -0.36, -0.58), glove_color)
 	var barrel := MeshInstance3D.new()
 	var barrel_mesh := CylinderMesh.new()
 	barrel_mesh.top_radius = 0.035
@@ -226,16 +260,24 @@ func _spawn_bot(pos: Vector3) -> void:
 	capsule.height = 1.8
 	shape_node.shape = capsule
 	bot.add_child(shape_node)
+	var outfit_color := _equipped_color()
 	var body_mesh := MeshInstance3D.new()
 	var mesh := CapsuleMesh.new()
-	mesh.radius = 0.38
-	mesh.height = 1.8
+	mesh.radius = 0.34
+	mesh.height = 1.25
 	body_mesh.mesh = mesh
+	body_mesh.position.y = 0.25
 	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color("#b66a43")
-	mat.roughness = 0.75
+	mat.albedo_color = outfit_color
+	mat.roughness = 0.82
 	body_mesh.material_override = mat
 	bot.add_child(body_mesh)
+	_add_bot_part(bot, Vector3(0.0, 0.78, 0.0), Vector3(0.62, 0.34, 0.34), Color("#26333d"))
+	_add_bot_part(bot, Vector3(-0.43, 0.28, 0.0), Vector3(0.18, 0.72, 0.2), outfit_color.darkened(0.18))
+	_add_bot_part(bot, Vector3(0.43, 0.28, 0.0), Vector3(0.18, 0.72, 0.2), outfit_color.darkened(0.18))
+	_add_bot_part(bot, Vector3(-0.16, -0.58, 0.0), Vector3(0.22, 0.68, 0.24), Color("#26333d"))
+	_add_bot_part(bot, Vector3(0.16, -0.58, 0.0), Vector3(0.22, 0.68, 0.24), Color("#26333d"))
+	_add_bot_part(bot, Vector3(0.0, 0.45, 0.22), Vector3(0.42, 0.52, 0.18), Color("#344d5b"))
 	var head := MeshInstance3D.new()
 	var head_mesh := SphereMesh.new()
 	head_mesh.radius = 0.22
@@ -377,8 +419,10 @@ func _process(delta: float) -> void:
 		_try_fire()
 	_update_hud()
 	if time_left <= 0.0:
-		message_label.text = "ROUND COMPLETE  •  ELIMINATIONS: %d" % score
-		_save_match_result(false)
+		if not result_saved:
+			message_label.text = "ROUND COMPLETE  •  ELIMINATIONS: %d" % score
+			_save_match_result(false)
+			_show_results("TIME EXPIRED")
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player):
@@ -435,7 +479,8 @@ func _update_bots(delta: float) -> void:
 				health = maxi(0, health - 5)
 				clock = 2.2
 				if health == 0:
-					message_label.text = "YOU ARE DOWN  •  TAP RESTART"
+					message_label.text = "YOU ARE DOWN"
+				_show_results("MATCH FAILED")
 			bot.set_meta("attack_clock", clock)
 		bot.velocity.y = -0.5
 		bot.move_and_slide()
@@ -477,6 +522,7 @@ func _damage_bot(bot: CharacterBody3D) -> void:
 			else:
 				message_label.text = "ALL WAVES CLEARED  •  ROUND COMPLETE"
 				_save_match_result(true)
+				_show_results("VICTORY")
 	else:
 		bot.set_meta("hp", hp)
 		message_label.text = "HIT  •  %d HP LEFT" % hp
@@ -562,6 +608,7 @@ func _load_game_settings() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(SETTINGS_PATH) == OK:
 		look_sens = float(cfg.get_value("controls", "sensitivity", 0.0022))
+		graphics_preset = int(cfg.get_value("graphics", "preset", 1))
 
 func _save_match_result(won: bool) -> void:
 	if result_saved:
@@ -574,3 +621,76 @@ func _save_match_result(won: bool) -> void:
 	cfg.set_value("stats", "eliminations", int(cfg.get_value("stats", "eliminations", 0)) + score)
 	cfg.save(PROFILE_PATH)
 	camera.rotation.x = clampf(camera.rotation.x, deg_to_rad(-82), deg_to_rad(82))
+
+
+func _equipped_color() -> Color:
+	var colors := {
+		"urban_ops": Color("#66818a"), "arctic_guard": Color("#b7cbd0"),
+		"desert_wanderer": Color("#b58a58"), "forest_line": Color("#54745a"),
+		"neon_grid": Color("#56d6c8"), "carbon_weave": Color("#343c49"),
+		"signal_red": Color("#bd5550"), "night_kit": Color("#313b61"),
+		"storm_gloves": Color("#536b83"), "ember_gloves": Color("#b95d42"),
+		"field_agent": Color("#526c5b"), "urban_agent": Color("#586779")
+	}
+	return colors.get(equipped_cosmetic, Color("#66818a"))
+
+func _add_view_arm(parent: Node3D, pos: Vector3, tint: Color) -> void:
+	var arm := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = Vector3(0.16, 0.18, 0.42)
+	arm.mesh = mesh
+	arm.position = pos
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 0.88
+	arm.material_override = mat
+	parent.add_child(arm)
+
+func _add_bot_part(parent: Node3D, pos: Vector3, dimensions: Vector3, tint: Color) -> void:
+	var part := MeshInstance3D.new()
+	var mesh := BoxMesh.new()
+	mesh.size = dimensions
+	part.mesh = mesh
+	part.position = pos
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 0.86
+	part.material_override = mat
+	parent.add_child(part)
+
+func _show_results(result_title: String) -> void:
+	if get_node_or_null("MatchResults") != null:
+		return
+	var overlay := Control.new()
+	overlay.name = "MatchResults"
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.add_child(overlay)
+	var shade := ColorRect.new()
+	shade.color = Color(0.015, 0.025, 0.04, 0.88)
+	shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	overlay.add_child(shade)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size = Vector2(430, 280)
+	panel.set_anchors_preset(Control.PRESET_CENTER)
+	panel.position = Vector2(-215, -140)
+	panel.add_theme_stylebox_override("panel", _panel_style(Color("#102131ee")))
+	overlay.add_child(panel)
+	var box := VBoxContainer.new()
+	box.alignment = BoxContainer.ALIGNMENT_CENTER
+	box.add_theme_constant_override("separation", 16)
+	panel.add_child(box)
+	var heading := _label(result_title, 30, Color("#f2f7fb"))
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(heading)
+	var stats := _label("ELIMINATIONS  %d     WAVE  %d / 3" % [score, wave], 17, Color("#83d5ec"))
+	stats.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(stats)
+	var retry := _make_button("PLAY AGAIN", Vector2.ZERO, Vector2(350, 52), box)
+	retry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	retry.pressed.connect(func(): get_tree().reload_current_scene())
+	var menu := _make_button("MAIN MENU", Vector2.ZERO, Vector2(350, 52), box)
+	menu.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	menu.pressed.connect(func(): get_tree().change_scene_to_file("res://scenes/MainMenu.tscn"))
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	set_physics_process(false)
+	fire_held = false
