@@ -55,6 +55,7 @@ func _build_menu() -> void:
 	buttons.add_theme_constant_override("separation", 13)
 	panel.add_child(buttons)
 	_add_button(buttons, "PLAY TRAINING", _start_game, true)
+	_add_button(buttons, "COLLECTION", _collection, false)
 	_add_button(buttons, "SETTINGS", _settings, false)
 	_add_button(buttons, "ABOUT", _about, false)
 	var status := Label.new()
@@ -87,6 +88,9 @@ func _add_button(parent: VBoxContainer, caption: String, action: Callable, prima
 
 func _start_game() -> void:
 	get_tree().change_scene_to_file("res://scenes/Game.tscn")
+
+func _collection() -> void:
+	get_tree().change_scene_to_file("res://scenes/Collection.tscn")
 
 func _settings() -> void:
 	_set_status("Settings are planned for the next milestone.")
