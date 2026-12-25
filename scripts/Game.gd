@@ -15,6 +15,8 @@ var score := 0
 var time_left := ROUND_LENGTH
 var reloading := false
 var joystick := Vector2.ZERO
+var move_origin := Vector2.ZERO
+var fire_cooldown := 0.0
 var look_touch := -1
 var move_touch := -1
 var last_look := Vector2.ZERO
@@ -272,6 +274,7 @@ func _make_button(caption: String, pos: Vector2, dimensions: Vector2, parent: Co
 	return button
 
 func _process(delta: float) -> void:
+	fire_cooldown = maxf(0.0, fire_cooldown - delta)
 	time_left = maxf(0.0, time_left - delta)
 	if is_instance_valid(timer_label):
 		timer_label.text = "%02d:%02d" % [int(time_left) / 60, int(time_left) % 60]
@@ -324,11 +327,14 @@ func _update_bots(delta: float) -> void:
 		bot.move_and_slide()
 
 func _try_fire() -> void:
+	if fire_cooldown > 0.0:
+		return
 	if reloading or ammo <= 0 or time_left <= 0.0:
 		if ammo <= 0 and not reloading:
 			_reload()
 		return
 	ammo -= 1
+	fire_cooldown = 0.115
 	var query := PhysicsRayQueryParameters3D.create(camera.global_position, camera.global_position - camera.global_transform.basis.z * 120.0)
 	query.exclude = [player]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
@@ -393,6 +399,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed:
 			if event.position.x < get_viewport().get_visible_rect().size.x * 0.48 and move_touch == -1:
 				move_touch = event.index
+				move_origin = event.position
 			elif look_touch == -1:
 				look_touch = event.index
 				last_look = event.position
@@ -404,8 +411,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				look_touch = -1
 	elif event is InputEventScreenDrag:
 		if event.index == move_touch:
-			var center := Vector2(120, get_viewport().get_visible_rect().size.y - 140)
-			joystick = ((event.position - center) / 90.0).limit_length(1.0)
+			joystick = ((event.position - move_origin) / 82.0).limit_length(1.0)
 		elif event.index == look_touch:
 			_rotate_view(event.relative)
 
