@@ -10,6 +10,14 @@ var result_saved := false
 var selected_map := "yard"
 var graphics_preset := 1
 var equipped_cosmetic := "urban_ops"
+var hand_color := Color("#66818a")
+var hand_scale := 1.0
+var hand_offset_x := 0.0
+var hand_offset_y := 0.0
+var crosshair_size := 28
+var crosshair_color := Color("#ffffff")
+var crosshair_label: Label
+var view_arms: Array[MeshInstance3D] = []
 
 var player: CharacterBody3D
 var camera: Camera3D
@@ -210,9 +218,9 @@ func _build_player() -> void:
 	weapon_mat.roughness = 0.3
 	weapon.material_override = weapon_mat
 	camera.add_child(weapon)
-	var glove_color := _equipped_color()
-	_add_view_arm(camera, Vector3(-0.28, -0.32, -0.42), glove_color)
-	_add_view_arm(camera, Vector3(0.02, -0.36, -0.58), glove_color)
+	var glove_color := hand_color
+	_add_view_arm(camera, Vector3(-0.30, -0.38, -0.48), glove_color, false)
+	_add_view_arm(camera, Vector3(0.12, -0.39, -0.62), glove_color, true)
 	var barrel := MeshInstance3D.new()
 	var barrel_mesh := CylinderMesh.new()
 	barrel_mesh.top_radius = 0.035
@@ -337,10 +345,13 @@ func _build_hud() -> void:
 	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(message_label)
 
-	var cross := _label("+", 32, Color("#ffffff"))
-	cross.set_anchors_preset(Control.PRESET_CENTER)
-	cross.position = Vector2(-10, -23)
-	root.add_child(cross)
+	crosshair_label = _label("+", crosshair_size, crosshair_color)
+	crosshair_label.set_anchors_preset(Control.PRESET_CENTER)
+	crosshair_label.position = Vector2(-10, -23)
+	crosshair_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.8))
+	crosshair_label.add_theme_constant_override("shadow_offset_x", 1)
+	crosshair_label.add_theme_constant_override("shadow_offset_y", 1)
+	root.add_child(crosshair_label)
 
 	var fire := _make_button("FIRE", Vector2(-148, -148), Vector2(118, 118), root)
 	fire.anchor_left = 1.0
@@ -458,6 +469,11 @@ func _physics_process(delta: float) -> void:
 	if is_instance_valid(weapon_model):
 		var weapon_target := weapon_rest_position + bob + Vector3(0, 0, weapon_recoil)
 		weapon_model.position = weapon_model.position.lerp(weapon_target, delta * 10.0)
+	for arm in view_arms:
+		if is_instance_valid(arm):
+			arm.scale = Vector3.ONE * hand_scale
+			arm.position.x += (hand_offset_x - arm.get_meta("base_x")) * 0.08
+			arm.position.y = float(arm.get_meta("base_y")) + hand_offset_y
 	_update_bots(delta)
 
 func _update_bots(delta: float) -> void:
@@ -609,6 +625,13 @@ func _load_game_settings() -> void:
 	if cfg.load(SETTINGS_PATH) == OK:
 		look_sens = float(cfg.get_value("controls", "sensitivity", 0.0022))
 		graphics_preset = int(cfg.get_value("graphics", "preset", 1))
+		hand_scale = float(cfg.get_value("hands", "scale", 1.0))
+		hand_offset_x = float(cfg.get_value("hands", "offset_x", 0.0))
+		hand_offset_y = float(cfg.get_value("hands", "offset_y", 0.0))
+		var palette := str(cfg.get_value("hands", "color", "cosmetic"))
+		hand_color = _hand_palette(palette)
+		crosshair_size = int(cfg.get_value("crosshair", "size", 28))
+		crosshair_color = _crosshair_palette(str(cfg.get_value("crosshair", "color", "white")))
 
 func _save_match_result(won: bool) -> void:
 	if result_saved:
@@ -634,17 +657,36 @@ func _equipped_color() -> Color:
 	}
 	return colors.get(equipped_cosmetic, Color("#66818a"))
 
-func _add_view_arm(parent: Node3D, pos: Vector3, tint: Color) -> void:
-	var arm := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.16, 0.18, 0.42)
-	arm.mesh = mesh
-	arm.position = pos
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = tint
-	mat.roughness = 0.88
-	arm.material_override = mat
-	parent.add_child(arm)
+func _add_view_arm(parent: Node3D, pos: Vector3, tint: Color, right_side: bool) -> void:
+	var sleeve := MeshInstance3D.new()
+	var sleeve_mesh := CapsuleMesh.new()
+	sleeve_mesh.radius = 0.105
+	sleeve_mesh.height = 0.62
+	sleeve.mesh = sleeve_mesh
+	sleeve.rotation.x = deg_to_rad(90)
+	sleeve.position = pos
+	sleeve.set_meta("base_x", pos.x)
+	sleeve.set_meta("base_y", pos.y)
+	var sleeve_mat := StandardMaterial3D.new()
+	sleeve_mat.albedo_color = tint.darkened(0.18)
+	sleeve_mat.roughness = 0.92
+	sleeve.material_override = sleeve_mat
+	parent.add_child(sleeve)
+	view_arms.append(sleeve)
+	var glove := MeshInstance3D.new()
+	var glove_mesh := SphereMesh.new()
+	glove_mesh.radius = 0.115
+	glove_mesh.height = 0.22
+	glove.mesh = glove_mesh
+	glove.position = pos + Vector3(0.0, -0.015, -0.30)
+	var glove_mat := StandardMaterial3D.new()
+	glove_mat.albedo_color = tint
+	glove_mat.roughness = 0.78
+	glove.material_override = glove_mat
+	parent.add_child(glove)
+	view_arms.append(glove)
+	glove.set_meta("base_x", glove.position.x)
+	glove.set_meta("base_y", glove.position.y)
 
 func _add_bot_part(parent: Node3D, pos: Vector3, dimensions: Vector3, tint: Color) -> void:
 	var part := MeshInstance3D.new()
@@ -694,3 +736,16 @@ func _show_results(result_title: String) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	set_physics_process(false)
 	fire_held = false
+
+
+func _hand_palette(key: String) -> Color:
+	var palette := {
+		"cosmetic": _equipped_color(), "olive": Color("#65734d"),
+		"black": Color("#252b32"), "sand": Color("#b08c61"),
+		"blue": Color("#4c718e"), "red": Color("#9d4e4b")
+	}
+	return palette.get(key, _equipped_color())
+
+func _crosshair_palette(key: String) -> Color:
+	var palette := {"white": Color.WHITE, "green": Color("#63f28a"), "cyan": Color("#55e5ff"), "yellow": Color("#ffe36e"), "red": Color("#ff6b6b")}
+	return palette.get(key, Color.WHITE)
