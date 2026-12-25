@@ -1,4 +1,5 @@
 name: Build RESTRIKE Windows EXE
+# Windows desktop export for the RESTRIKE PC build.
 
 on:
   push:
