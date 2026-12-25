@@ -5,6 +5,7 @@ var sensitivity_slider: HSlider
 var volume_slider: HSlider
 var sensitivity_value: Label
 var volume_value: Label
+var graphics_option: OptionButton
 
 func _ready() -> void:
 	_build_ui()
@@ -64,6 +65,14 @@ func _build_ui() -> void:
 	sensitivity_slider.value = 0.0022
 	sensitivity_slider.value_changed.connect(_on_sensitivity_changed)
 	controls.add_child(sensitivity_slider)
+	var graphics_head := _heading("GRAPHICS PRESET")
+	controls.add_child(graphics_head)
+	graphics_option = OptionButton.new()
+	graphics_option.add_item("PERFORMANCE", 0)
+	graphics_option.add_item("BALANCED", 1)
+	graphics_option.add_item("QUALITY", 2)
+	graphics_option.item_selected.connect(_on_graphics_changed)
+	controls.add_child(graphics_option)
 	var hint := _value_label()
 	hint.text = "Настройки сохраняются автоматически."
 	controls.add_child(hint)
@@ -76,6 +85,7 @@ func _load_settings() -> void:
 	if cfg.load(SAVE_PATH) == OK:
 		volume_slider.value = float(cfg.get_value("audio", "master", 0.8))
 		sensitivity_slider.value = float(cfg.get_value("controls", "sensitivity", 0.0022))
+		graphics_option.select(int(cfg.get_value("graphics", "preset", 1)))
 	else:
 		_on_volume_changed(volume_slider.value)
 		_on_sensitivity_changed(sensitivity_slider.value)
@@ -91,6 +101,9 @@ func _apply_volume(value: float) -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(value, 0.001)))
 	AudioServer.set_bus_mute(0, value <= 0.001)
 
+func _on_graphics_changed(_index: int) -> void:
+	_save_settings()
+
 func _on_sensitivity_changed(_value: float) -> void:
 	_save_settings()
 	_update_labels()
@@ -99,6 +112,7 @@ func _save_settings() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("audio", "master", volume_slider.value)
 	cfg.set_value("controls", "sensitivity", sensitivity_slider.value)
+	cfg.set_value("graphics", "preset", graphics_option.selected)
 	cfg.save(SAVE_PATH)
 
 func _update_labels() -> void:
@@ -110,6 +124,7 @@ func _update_labels() -> void:
 func _reset_defaults() -> void:
 	volume_slider.value = 0.8
 	sensitivity_slider.value = 0.0022
+	graphics_option.select(1)
 	_on_volume_changed(volume_slider.value)
 	_on_sensitivity_changed(sensitivity_slider.value)
 
