@@ -1,0 +1,415 @@
+extends Node3D
+
+const BOT_COUNT := 5
+const ROUND_LENGTH := 100.0
+const PLAYER_SPEED := 6.2
+const LOOK_SENS := 0.0022
+
+var player: CharacterBody3D
+var camera: Camera3D
+var hud: CanvasLayer
+var health := 100
+var ammo := 30
+var reserve := 90
+var score := 0
+var time_left := ROUND_LENGTH
+var reloading := false
+var joystick := Vector2.ZERO
+var look_touch := -1
+var move_touch := -1
+var last_look := Vector2.ZERO
+var bots: Array[CharacterBody3D] = []
+var health_label: Label
+var ammo_label: Label
+var score_label: Label
+var timer_label: Label
+var message_label: Label
+var fire_button: Button
+var fire_held := false
+var mobile_mode := false
+
+func _ready() -> void:
+	mobile_mode = OS.has_feature("android") or OS.has_feature("web_android")
+	_build_world()
+	_build_player()
+	_build_bots()
+	_build_hud()
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if not mobile_mode else Input.MOUSE_MODE_VISIBLE
+	set_process(true)
+	set_physics_process(true)
+
+func _build_world() -> void:
+	var env := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color("#182d43")
+	sky_mat.sky_horizon_color = Color("#a4a18d")
+	sky_mat.ground_bottom_color = Color("#1b2528")
+	sky_mat.ground_horizon_color = Color("#6c776d")
+	sky.sky_material = sky_mat
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("#9bb4c7")
+	environment.ambient_light_energy = 0.55
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.environment = environment
+	add_child(env)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48, -32, 0)
+	sun.light_energy = 1.35
+	sun.shadow_enabled = true
+	add_child(sun)
+
+	_box("Ground", Vector3(0, -0.5, 0), Vector3(54, 1, 54), Color("#59645c"))
+	_box("North wall", Vector3(0, 2, -27), Vector3(54, 4, 1), Color("#46525a"))
+	_box("South wall", Vector3(0, 2, 27), Vector3(54, 4, 1), Color("#46525a"))
+	_box("West wall", Vector3(-27, 2, 0), Vector3(1, 4, 54), Color("#46525a"))
+	_box("East wall", Vector3(27, 2, 0), Vector3(1, 4, 54), Color("#46525a"))
+
+	# Two-lane training yard with cover, passages and raised platforms.
+	_box("Central divider", Vector3(0, 1.1, 0), Vector3(2.2, 2.2, 18), Color("#70746d"))
+	_box("West container", Vector3(-12, 1.2, -7), Vector3(7, 2.4, 4), Color("#31586a"))
+	_box("East container", Vector3(12, 1.2, 7), Vector3(7, 2.4, 4), Color("#76563e"))
+	_box("North cover A", Vector3(-8, 0.8, -17), Vector3(4, 1.6, 2), Color("#777b72"))
+	_box("North cover B", Vector3(8, 0.8, -17), Vector3(4, 1.6, 2), Color("#777b72"))
+	_box("South cover A", Vector3(-8, 0.8, 17), Vector3(4, 1.6, 2), Color("#777b72"))
+	_box("South cover B", Vector3(8, 0.8, 17), Vector3(4, 1.6, 2), Color("#777b72"))
+	_box("West barrier", Vector3(-19, 1.0, 2), Vector3(2, 2, 8), Color("#6d716a"))
+	_box("East barrier", Vector3(19, 1.0, -2), Vector3(2, 2, 8), Color("#6d716a"))
+
+	for i in range(12):
+		var x := -21.0 + float(i % 4) * 14.0
+		var z := -21.0 + float(i / 4) * 20.0
+		_box("Pillar_%02d" % i, Vector3(x, 1.5, z), Vector3(1.2, 3, 1.2), Color("#343f46"))
+
+func _box(label: String, pos: Vector3, size: Vector3, tint: Color) -> void:
+	var body := StaticBody3D.new()
+	body.name = label
+	body.position = pos
+	var mesh := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh.mesh = box
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 0.86
+	mesh.material_override = mat
+	body.add_child(mesh)
+	var collision := CollisionShape3D.new()
+	var shape := BoxShape3D.new()
+	shape.size = size
+	collision.shape = shape
+	body.add_child(collision)
+	add_child(body)
+
+func _build_player() -> void:
+	player = CharacterBody3D.new()
+	player.name = "Player"
+	player.position = Vector3(0, 1.05, 20)
+	var capsule := CollisionShape3D.new()
+	var shape := CapsuleShape3D.new()
+	shape.radius = 0.38
+	shape.height = 1.9
+	capsule.shape = shape
+	player.add_child(capsule)
+	camera = Camera3D.new()
+	camera.position = Vector3(0, 0.58, 0)
+	camera.current = true
+	camera.fov = 82
+	player.add_child(camera)
+	var weapon := MeshInstance3D.new()
+	var weapon_mesh := BoxMesh.new()
+	weapon_mesh.size = Vector3(0.16, 0.16, 0.62)
+	weapon.mesh = weapon_mesh
+	weapon.position = Vector3(0.28, -0.24, -0.52)
+	var weapon_mat := StandardMaterial3D.new()
+	weapon_mat.albedo_color = Color("#202a32")
+	weapon_mat.metallic = 0.72
+	weapon_mat.roughness = 0.3
+	weapon.material_override = weapon_mat
+	camera.add_child(weapon)
+	add_child(player)
+
+func _build_bots() -> void:
+	var spots := [Vector3(-17, 1, -18), Vector3(17, 1, -18), Vector3(-17, 1, 16), Vector3(17, 1, 16), Vector3(0, 1, -21)]
+	for i in range(BOT_COUNT):
+		_spawn_bot(spots[i])
+
+func _spawn_bot(pos: Vector3) -> void:
+	var bot := CharacterBody3D.new()
+	bot.name = "TrainingBot"
+	bot.position = pos
+	bot.set_meta("hp", 100)
+	bot.set_meta("attack_clock", randf_range(1.0, 3.0))
+	var shape_node := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.38
+	capsule.height = 1.8
+	shape_node.shape = capsule
+	bot.add_child(shape_node)
+	var body_mesh := MeshInstance3D.new()
+	var mesh := CapsuleMesh.new()
+	mesh.radius = 0.38
+	mesh.height = 1.8
+	body_mesh.mesh = mesh
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color("#b66a43")
+	mat.roughness = 0.75
+	body_mesh.material_override = mat
+	bot.add_child(body_mesh)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.22
+	head_mesh.height = 0.44
+	head.mesh = head_mesh
+	head.position.y = 1.02
+	var head_mat := StandardMaterial3D.new()
+	head_mat.albedo_color = Color("#d4ad8c")
+	head.material_override = head_mat
+	bot.add_child(head)
+	add_child(bot)
+	bots.append(bot)
+
+func _build_hud() -> void:
+	hud = CanvasLayer.new()
+	add_child(hud)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.add_child(root)
+
+	var top := Panel.new()
+	top.position = Vector2(18, 16)
+	top.size = Vector2(370, 54)
+	top.add_theme_stylebox_override("panel", _panel_style(Color("#101b28dd")))
+	root.add_child(top)
+	score_label = _label("ELIMINATIONS  0", 17, Color("#e8f2f7"))
+	score_label.position = Vector2(16, 12)
+	top.add_child(score_label)
+	timer_label = _label("01:40", 19, Color("#d8e8ef"))
+	timer_label.position = Vector2(285, 12)
+	top.add_child(timer_label)
+
+	var bottom := Panel.new()
+	bottom.position = Vector2(18, 650)
+	bottom.size = Vector2(280, 62)
+	bottom.add_theme_stylebox_override("panel", _panel_style(Color("#101b28dd")))
+	root.add_child(bottom)
+	health_label = _label("♥  100", 22, Color("#79e0a4"))
+	health_label.position = Vector2(18, 16)
+	bottom.add_child(health_label)
+	ammo_label = _label("30 / 90", 22, Color("#f0d58b"))
+	ammo_label.position = Vector2(160, 16)
+	bottom.add_child(ammo_label)
+
+	message_label = _label("TRAINING YARD  •  ELIMINATE THE HOSTILES", 16, Color("#e6eef4"))
+	message_label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	message_label.position = Vector2(-220, 82)
+	message_label.size = Vector2(440, 32)
+	message_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(message_label)
+
+	var cross := _label("+", 32, Color("#ffffff"))
+	cross.set_anchors_preset(Control.PRESET_CENTER)
+	cross.position = Vector2(-10, -23)
+	root.add_child(cross)
+
+	var fire := _make_button("FIRE", Vector2(-148, -148), Vector2(118, 118), root)
+	fire.anchor_left = 1.0
+	fire.anchor_right = 1.0
+	fire.anchor_top = 1.0
+	fire.anchor_bottom = 1.0
+	fire.button_down.connect(func(): fire_held = true)
+	fire.button_up.connect(func(): fire_held = false)
+	fire_button = fire
+
+	var reload_btn := _make_button("RELOAD", Vector2(-285, -86), Vector2(112, 54), root)
+	reload_btn.anchor_left = 1.0
+	reload_btn.anchor_right = 1.0
+	reload_btn.anchor_top = 1.0
+	reload_btn.anchor_bottom = 1.0
+	reload_btn.pressed.connect(_reload)
+
+	var jump_btn := _make_button("JUMP", Vector2(-150, -275), Vector2(100, 54), root)
+	jump_btn.anchor_left = 1.0
+	jump_btn.anchor_right = 1.0
+	jump_btn.anchor_top = 1.0
+	jump_btn.anchor_bottom = 1.0
+	jump_btn.pressed.connect(_jump)
+
+	var hint := _label("MOVE: WASD / LEFT TOUCH     LOOK: MOUSE / RIGHT TOUCH", 12, Color("#93a9b9"))
+	hint.position = Vector2(18, 728)
+	root.add_child(hint)
+
+func _panel_style(color: Color) -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = Color("#456176")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(8)
+	return style
+
+func _label(text_value: String, font_size: int, tint: Color) -> Label:
+	var label := Label.new()
+	label.text = text_value
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", tint)
+	return label
+
+func _make_button(caption: String, pos: Vector2, dimensions: Vector2, parent: Control) -> Button:
+	var button := Button.new()
+	button.text = caption
+	button.position = pos
+	button.size = dimensions
+	button.add_theme_font_size_override("font_size", 17)
+	button.add_theme_color_override("font_color", Color.WHITE)
+	button.add_theme_stylebox_override("normal", _panel_style(Color("#24475ddd")))
+	button.add_theme_stylebox_override("hover", _panel_style(Color("#32658add")))
+	button.add_theme_stylebox_override("pressed", _panel_style(Color("#477da0ee")))
+	parent.add_child(button)
+	return button
+
+func _process(delta: float) -> void:
+	time_left = maxf(0.0, time_left - delta)
+	if is_instance_valid(timer_label):
+		timer_label.text = "%02d:%02d" % [int(time_left) / 60, int(time_left) % 60]
+	if fire_held:
+		_try_fire()
+	_update_hud()
+	if time_left <= 0.0:
+		message_label.text = "ROUND COMPLETE  •  ELIMINATIONS: %d" % score
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(player):
+		return
+	var input_dir := Vector2.ZERO
+	if mobile_mode:
+		input_dir = joystick
+	else:
+		input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var direction := (player.transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
+	player.velocity.x = direction.x * PLAYER_SPEED
+	player.velocity.z = direction.z * PLAYER_SPEED
+	if not player.is_on_floor():
+		player.velocity.y -= 22.0 * delta
+	else:
+		player.velocity.y = -0.5
+	player.move_and_slide()
+	_update_bots(delta)
+
+func _update_bots(delta: float) -> void:
+	for bot in bots:
+		if not is_instance_valid(bot):
+			continue
+		var to_player := player.global_position - bot.global_position
+		var distance := to_player.length()
+		if distance > 5.0:
+			var dir := to_player.normalized()
+			bot.velocity.x = dir.x * 1.35
+			bot.velocity.z = dir.z * 1.35
+			bot.look_at(Vector3(player.global_position.x, bot.global_position.y, player.global_position.z))
+		else:
+			bot.velocity.x = move_toward(bot.velocity.x, 0.0, 3.0 * delta)
+			bot.velocity.z = move_toward(bot.velocity.z, 0.0, 3.0 * delta)
+			var clock := float(bot.get_meta("attack_clock")) - delta
+			if clock <= 0.0:
+				health = maxi(0, health - 5)
+				clock = 2.2
+				if health == 0:
+					message_label.text = "YOU ARE DOWN  •  RESTART THE ROUND"
+			bot.set_meta("attack_clock", clock)
+		bot.velocity.y = -0.5
+		bot.move_and_slide()
+
+func _try_fire() -> void:
+	if reloading or ammo <= 0 or time_left <= 0.0:
+		if ammo <= 0 and not reloading:
+			_reload()
+		return
+	ammo -= 1
+	var query := PhysicsRayQueryParameters3D.create(camera.global_position, camera.global_position - camera.global_transform.basis.z * 120.0)
+	query.exclude = [player]
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if hit and hit.collider is CharacterBody3D and hit.collider != player and hit.collider.is_in_group(""):
+		_damage_bot(hit.collider)
+	elif hit:
+		for bot in bots:
+			if is_instance_valid(bot) and bot == hit.collider:
+				_damage_bot(bot)
+				break
+	_update_hud()
+
+func _damage_bot(bot: CharacterBody3D) -> void:
+	var hp := int(bot.get_meta("hp")) - 34
+	if hp <= 0:
+		bots.erase(bot)
+		bot.queue_free()
+		score += 1
+		message_label.text = "TARGET ELIMINATED"
+		if bots.is_empty():
+			message_label.text = "ALL HOSTILES CLEARED  •  ROUND COMPLETE"
+	else:
+		bot.set_meta("hp", hp)
+		message_label.text = "HIT  •  %d HP LEFT" % hp
+
+func _reload() -> void:
+	if reloading or ammo >= 30 or reserve <= 0:
+		return
+	reloading = true
+	message_label.text = "RELOADING..."
+	await get_tree().create_timer(1.35).timeout
+	var needed := 30 - ammo
+	var loaded := mini(needed, reserve)
+	ammo += loaded
+	reserve -= loaded
+	reloading = false
+	_update_hud()
+
+func _jump() -> void:
+	if player.is_on_floor():
+		player.velocity.y = 7.2
+
+func _update_hud() -> void:
+	if is_instance_valid(health_label):
+		health_label.text = "♥  %d" % health
+	if is_instance_valid(ammo_label):
+		ammo_label.text = "%02d / %02d" % [ammo, reserve]
+	if is_instance_valid(score_label):
+		score_label.text = "ELIMINATIONS  %d" % score
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		_rotate_view(event.relative)
+	elif event is InputEventKey and event.pressed:
+		if event.keycode == KEY_R:
+			_reload()
+		elif event.keycode == KEY_SPACE:
+			_jump()
+		elif event.keycode == KEY_ESCAPE:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif event is InputEventScreenTouch:
+		if event.pressed:
+			if event.position.x < get_viewport().get_visible_rect().size.x * 0.48 and move_touch == -1:
+				move_touch = event.index
+			elif look_touch == -1:
+				look_touch = event.index
+				last_look = event.position
+		else:
+			if event.index == move_touch:
+				move_touch = -1
+				joystick = Vector2.ZERO
+			if event.index == look_touch:
+				look_touch = -1
+	elif event is InputEventScreenDrag:
+		if event.index == move_touch:
+			var center := Vector2(120, get_viewport().get_visible_rect().size.y - 140)
+			joystick = ((event.position - center) / 90.0).limit_length(1.0)
+		elif event.index == look_touch:
+			_rotate_view(event.relative)
+
+func _rotate_view(relative: Vector2) -> void:
+	player.rotate_y(-relative.x * LOOK_SENS)
+	camera.rotate_x(-relative.y * LOOK_SENS)
+	camera.rotation.x = clampf(camera.rotation.x, deg_to_rad(-82), deg_to_rad(82))
