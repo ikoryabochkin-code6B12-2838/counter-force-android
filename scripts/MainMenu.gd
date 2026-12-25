@@ -54,7 +54,8 @@ func _build_menu() -> void:
 	var buttons := VBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 13)
 	panel.add_child(buttons)
-	_add_button(buttons, "PLAY TRAINING", _start_game, true)
+	_add_button(buttons, "PLAY", _maps, true)
+	_add_button(buttons, "MAP SELECT", _maps, false)
 	_add_button(buttons, "COLLECTION", _collection, false)
 	_add_button(buttons, "PROFILE", _profile, false)
 	_add_button(buttons, "SETTINGS", _settings, false)
@@ -88,7 +89,10 @@ func _add_button(parent: VBoxContainer, caption: String, action: Callable, prima
 	parent.add_child(button)
 
 func _start_game() -> void:
-	get_tree().change_scene_to_file("res://scenes/Game.tscn")
+	get_tree().change_scene_to_file("res://scenes/MapSelect.tscn")
+
+func _maps() -> void:
+	get_tree().change_scene_to_file("res://scenes/MapSelect.tscn")
 
 func _collection() -> void:
 	get_tree().change_scene_to_file("res://scenes/Collection.tscn")
