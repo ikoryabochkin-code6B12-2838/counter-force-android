@@ -304,6 +304,7 @@ func _build_hud() -> void:
 	fire.button_down.connect(func(): fire_held = true)
 	fire.button_up.connect(func(): fire_held = false)
 	fire_button = fire
+	fire.visible = mobile_mode
 
 	var reload_btn := _make_button("RELOAD", Vector2(-285, -86), Vector2(112, 54), root)
 	reload_btn.anchor_left = 1.0
@@ -311,6 +312,7 @@ func _build_hud() -> void:
 	reload_btn.anchor_top = 1.0
 	reload_btn.anchor_bottom = 1.0
 	reload_btn.pressed.connect(_reload)
+	reload_btn.visible = mobile_mode
 
 	var jump_btn := _make_button("JUMP", Vector2(-150, -275), Vector2(100, 54), root)
 	jump_btn.anchor_left = 1.0
@@ -318,6 +320,7 @@ func _build_hud() -> void:
 	jump_btn.anchor_top = 1.0
 	jump_btn.anchor_bottom = 1.0
 	jump_btn.pressed.connect(_jump)
+	jump_btn.visible = mobile_mode
 
 	var crouch_btn := _make_button("CROUCH", Vector2(-270, -210), Vector2(100, 48), root)
 	crouch_btn.anchor_left = 1.0
@@ -326,8 +329,10 @@ func _build_hud() -> void:
 	crouch_btn.anchor_bottom = 1.0
 	crouch_btn.button_down.connect(func(): crouch_held = true)
 	crouch_btn.button_up.connect(func(): crouch_held = false)
+	crouch_btn.visible = mobile_mode
 
-	var hint := _label("MOVE: WASD / LEFT TOUCH     SHIFT: QUIET WALK     LOOK: MOUSE / RIGHT TOUCH", 12, Color("#93a9b9"))
+	var hint_text := "LEFT TOUCH: MOVE   RIGHT TOUCH: LOOK" if mobile_mode else "WASD: MOVE   SHIFT: QUIET WALK   CTRL: CROUCH   MOUSE: AIM / FIRE   R: RELOAD   SPACE: JUMP"
+	var hint := _label(hint_text, 12, Color("#93a9b9"))
 	hint.position = Vector2(18, 728)
 	root.add_child(hint)
 
@@ -517,12 +522,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		fire_held = event.pressed
 	elif event is InputEventKey and event.pressed:
-		if event.keycode == KEY_R:
+		if event.keycode == KEY_ESCAPE:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		elif event.keycode == KEY_R:
 			_reload()
 		elif event.keycode == KEY_SPACE:
 			_jump()
-		elif event.keycode == KEY_ESCAPE:
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	elif event is InputEventScreenTouch:
 		if event.pressed:
 			if event.position.x < get_viewport().get_visible_rect().size.x * 0.48 and move_touch == -1:
