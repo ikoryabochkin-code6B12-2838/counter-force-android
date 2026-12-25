@@ -6,6 +6,12 @@ var volume_slider: HSlider
 var sensitivity_value: Label
 var volume_value: Label
 var graphics_option: OptionButton
+var hand_color_option: OptionButton
+var hand_scale_slider: HSlider
+var hand_x_slider: HSlider
+var hand_y_slider: HSlider
+var crosshair_color_option: OptionButton
+var crosshair_size_slider: HSlider
 
 func _ready() -> void:
 	_build_ui()
@@ -74,6 +80,34 @@ func _build_ui() -> void:
 	graphics_option.select(1)
 	graphics_option.item_selected.connect(_on_graphics_changed)
 	controls.add_child(graphics_option)
+	controls.add_child(_heading("FIRST-PERSON HANDS"))
+	hand_color_option = OptionButton.new()
+	for item in ["COSMETIC COLOR", "OLIVE", "BLACK", "SAND", "BLUE", "RED"]:
+		hand_color_option.add_item(item)
+	hand_color_option.item_selected.connect(_on_any_setting_changed)
+	controls.add_child(hand_color_option)
+	hand_scale_slider = _make_slider(0.75, 1.4, 0.05, 1.0)
+	hand_scale_slider.value_changed.connect(_on_any_setting_changed)
+	controls.add_child(_heading("HAND SIZE"))
+	controls.add_child(hand_scale_slider)
+	hand_x_slider = _make_slider(-0.18, 0.18, 0.01, 0.0)
+	hand_x_slider.value_changed.connect(_on_any_setting_changed)
+	controls.add_child(_heading("HAND HORIZONTAL POSITION"))
+	controls.add_child(hand_x_slider)
+	hand_y_slider = _make_slider(-0.18, 0.18, 0.01, 0.0)
+	hand_y_slider.value_changed.connect(_on_any_setting_changed)
+	controls.add_child(_heading("HAND VERTICAL POSITION"))
+	controls.add_child(hand_y_slider)
+	controls.add_child(_heading("CROSSHAIR"))
+	crosshair_color_option = OptionButton.new()
+	for item in ["WHITE", "GREEN", "CYAN", "YELLOW", "RED"]:
+		crosshair_color_option.add_item(item)
+	crosshair_color_option.item_selected.connect(_on_any_setting_changed)
+	controls.add_child(crosshair_color_option)
+	crosshair_size_slider = _make_slider(16, 44, 1, 28)
+	crosshair_size_slider.value_changed.connect(_on_any_setting_changed)
+	controls.add_child(_heading("CROSSHAIR SIZE"))
+	controls.add_child(crosshair_size_slider)
 	var hint := _value_label()
 	hint.text = "Настройки сохраняются автоматически."
 	controls.add_child(hint)
@@ -87,6 +121,12 @@ func _load_settings() -> void:
 		volume_slider.value = float(cfg.get_value("audio", "master", 0.8))
 		sensitivity_slider.value = float(cfg.get_value("controls", "sensitivity", 0.0022))
 		graphics_option.select(int(cfg.get_value("graphics", "preset", 1)))
+		hand_color_option.select(int(cfg.get_value("hands", "color_index", 0)))
+		hand_scale_slider.value = float(cfg.get_value("hands", "scale", 1.0))
+		hand_x_slider.value = float(cfg.get_value("hands", "offset_x", 0.0))
+		hand_y_slider.value = float(cfg.get_value("hands", "offset_y", 0.0))
+		crosshair_color_option.select(int(cfg.get_value("crosshair", "color_index", 0)))
+		crosshair_size_slider.value = float(cfg.get_value("crosshair", "size", 28))
 	else:
 		_on_volume_changed(volume_slider.value)
 		_on_sensitivity_changed(sensitivity_slider.value)
@@ -102,6 +142,9 @@ func _apply_volume(value: float) -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(value, 0.001)))
 	AudioServer.set_bus_mute(0, value <= 0.001)
 
+func _on_any_setting_changed(_value: Variant) -> void:
+	_save_settings()
+
 func _on_graphics_changed(_index: int) -> void:
 	_save_settings()
 
@@ -114,6 +157,14 @@ func _save_settings() -> void:
 	cfg.set_value("audio", "master", volume_slider.value)
 	cfg.set_value("controls", "sensitivity", sensitivity_slider.value)
 	cfg.set_value("graphics", "preset", graphics_option.selected)
+	cfg.set_value("hands", "color_index", hand_color_option.selected)
+	cfg.set_value("hands", "scale", hand_scale_slider.value)
+	cfg.set_value("hands", "offset_x", hand_x_slider.value)
+	cfg.set_value("hands", "offset_y", hand_y_slider.value)
+	cfg.set_value("hands", "color", ["cosmetic", "olive", "black", "sand", "blue", "red"][hand_color_option.selected])
+	cfg.set_value("crosshair", "color_index", crosshair_color_option.selected)
+	cfg.set_value("crosshair", "color", ["white", "green", "cyan", "yellow", "red"][crosshair_color_option.selected])
+	cfg.set_value("crosshair", "size", int(crosshair_size_slider.value))
 	cfg.save(SAVE_PATH)
 
 func _update_labels() -> void:
@@ -126,6 +177,12 @@ func _reset_defaults() -> void:
 	volume_slider.value = 0.8
 	sensitivity_slider.value = 0.0022
 	graphics_option.select(1)
+	hand_color_option.select(0)
+	hand_scale_slider.value = 1.0
+	hand_x_slider.value = 0.0
+	hand_y_slider.value = 0.0
+	crosshair_color_option.select(0)
+	crosshair_size_slider.value = 28
 	_on_volume_changed(volume_slider.value)
 	_on_sensitivity_changed(sensitivity_slider.value)
 
@@ -162,3 +219,12 @@ func _panel_style(fill: Color = Color("#101e2b")) -> StyleBoxFlat:
 	style.content_margin_top = 20
 	style.content_margin_bottom = 20
 	return style
+
+
+func _make_slider(minimum: float, maximum: float, increment: float, initial: float) -> HSlider:
+	var slider := HSlider.new()
+	slider.min_value = minimum
+	slider.max_value = maximum
+	slider.step = increment
+	slider.value = initial
+	return slider
