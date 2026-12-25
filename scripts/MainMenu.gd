@@ -1,118 +1,100 @@
 extends Control
 
-var status_label: Label
-var menu_buttons: Array[Button] = []
-
 func _ready() -> void:
 	_build_menu()
 
 func _build_menu() -> void:
 	var bg := ColorRect.new()
-	bg.color = Color("#080f1c")
+	bg.color = Color("#07111b")
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
-
 	var glow := ColorRect.new()
-	glow.color = Color("#102b43")
-	glow.position = Vector2(0, 0)
-	glow.size = Vector2(1280, 260)
-	glow.modulate.a = 0.42
+	glow.color = Color("#12344a")
+	glow.size = Vector2(1280, 310)
+	glow.modulate.a = 0.45
 	add_child(glow)
-
 	var root := VBoxContainer.new()
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	root.add_theme_constant_override("separation", 18)
 	root.alignment = BoxContainer.ALIGNMENT_CENTER
-	root.offset_left = 72
-	root.offset_right = -72
-	root.offset_top = 34
-	root.offset_bottom = -34
+	root.add_theme_constant_override("separation", 16)
+	root.offset_left = 70
+	root.offset_right = -70
+	root.offset_top = 28
+	root.offset_bottom = -28
 	add_child(root)
-
-	var top := Label.new()
-	top.text = "COUNTER-FORCE"
-	top.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	top.add_theme_font_size_override("font_size", 54)
-	top.add_theme_color_override("font_color", Color("#f4f8ff"))
-	root.add_child(top)
-
-	var subtitle := Label.new()
-	subtitle.text = "TACTICAL EXPERIENCE  •  MENU PREVIEW"
-	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	subtitle.add_theme_font_size_override("font_size", 15)
-	subtitle.add_theme_color_override("font_color", Color("#7fa4bf"))
-	root.add_child(subtitle)
-
-	var spacer := Control.new()
-	spacer.custom_minimum_size.y = 20
-	root.add_child(spacer)
-
+	var title := Label.new()
+	title.text = "RESTRIKE"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 76)
+	title.add_theme_color_override("font_color", Color("#f4f8ff"))
+	root.add_child(title)
+	var sub := Label.new()
+	sub.text = "TACTICAL FPS • MOBILE BUILD"
+	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.add_theme_font_size_override("font_size", 17)
+	sub.add_theme_color_override("font_color", Color("#7faec5"))
+	root.add_child(sub)
+	var gap := Control.new()
+	gap.custom_minimum_size.y = 18
+	root.add_child(gap)
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(420, 0)
+	panel.custom_minimum_size = Vector2(430, 0)
 	panel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var panel_style := StyleBoxFlat.new()
-	panel_style.bg_color = Color("#101d2b")
-	panel_style.border_color = Color("#28445b")
-	panel_style.set_border_width_all(1)
-	panel_style.set_corner_radius_all(8)
-	panel_style.content_margin_left = 30
-	panel_style.content_margin_right = 30
-	panel_style.content_margin_top = 28
-	panel_style.content_margin_bottom = 28
-	panel.add_theme_stylebox_override("panel", panel_style)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#101e2b")
+	style.border_color = Color("#35546a")
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(10)
+	style.content_margin_left = 34
+	style.content_margin_right = 34
+	style.content_margin_top = 30
+	style.content_margin_bottom = 30
+	panel.add_theme_stylebox_override("panel", style)
 	root.add_child(panel)
-
 	var buttons := VBoxContainer.new()
-	buttons.add_theme_constant_override("separation", 12)
+	buttons.add_theme_constant_override("separation", 13)
 	panel.add_child(buttons)
+	_add_button(buttons, "PLAY TRAINING", _start_game, true)
+	_add_button(buttons, "SETTINGS", _settings, false)
+	_add_button(buttons, "ABOUT", _about, false)
+	var status := Label.new()
+	status.name = "Status"
+	status.text = "EARLY DEVELOPMENT BUILD"
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.add_theme_font_size_override("font_size", 14)
+	status.add_theme_color_override("font_color", Color("#8ba5b8"))
+	root.add_child(status)
 
-	_add_button(buttons, "НАЧАТЬ", _on_start_pressed, true)
-	_add_button(buttons, "НАСТРОЙКИ", _on_settings_pressed, false)
-	_add_button(buttons, "ОБ ИГРЕ", _on_about_pressed, false)
-
-	status_label = Label.new()
-	status_label.text = "Добро пожаловать."
-	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status_label.add_theme_font_size_override("font_size", 16)
-	status_label.add_theme_color_override("font_color", Color("#9bb2c5"))
-	root.add_child(status_label)
-
-	var footer := Label.new()
-	footer.text = "ANDROID MENU BUILD  •  PREVIEW"
-	footer.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	footer.add_theme_font_size_override("font_size", 12)
-	footer.add_theme_color_override("font_color", Color("#4d6a80"))
-	root.add_child(footer)
-
-func _add_button(parent: VBoxContainer, caption: String, callback: Callable, primary: bool) -> void:
+func _add_button(parent: VBoxContainer, caption: String, action: Callable, primary: bool) -> void:
 	var button := Button.new()
 	button.text = caption
-	button.custom_minimum_size = Vector2(360, 58)
+	button.custom_minimum_size = Vector2(360, 62)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.add_theme_font_size_override("font_size", 18)
+	button.add_theme_font_size_override("font_size", 19)
 	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color("#2d789e") if primary else Color("#172b3b")
-	normal.border_color = Color("#62b8dc") if primary else Color("#35536a")
+	normal.bg_color = Color("#287ba2") if primary else Color("#182c3b")
+	normal.border_color = Color("#64b9dc") if primary else Color("#3c5a70")
 	normal.set_border_width_all(1)
-	normal.set_corner_radius_all(5)
-	normal.content_margin_top = 12
-	normal.content_margin_bottom = 12
+	normal.set_corner_radius_all(6)
 	var hover := normal.duplicate()
-	hover.bg_color = Color("#398eb7") if primary else Color("#203b50")
+	hover.bg_color = Color("#3995bd") if primary else Color("#25445a")
 	button.add_theme_stylebox_override("normal", normal)
 	button.add_theme_stylebox_override("hover", hover)
 	button.add_theme_stylebox_override("pressed", hover)
 	button.add_theme_color_override("font_color", Color.WHITE)
-	button.pressed.connect(callback)
+	button.pressed.connect(action)
 	parent.add_child(button)
-	menu_buttons.append(button)
 
-func _on_start_pressed() -> void:
-	status_label.text = "Это сборка главного меню. Игровой режим пока не включён."
+func _start_game() -> void:
+	get_tree().change_scene_to_file("res://scenes/Game.tscn")
 
-func _on_settings_pressed() -> void:
-	status_label.text = "Настройки: звук и управление появятся в следующей версии."
+func _settings() -> void:
+	_set_status("Settings are planned for the next milestone.")
 
-func _on_about_pressed() -> void:
-	status_label.text = "COUNTER-FORCE — предварительный просмотр интерфейса."
+func _about() -> void:
+	_set_status("RESTRIKE — independent tactical FPS prototype.")
+
+func _set_status(value: String) -> void:
+	var status := find_child("Status", true, false)
+	if status:
+		status.text = value
