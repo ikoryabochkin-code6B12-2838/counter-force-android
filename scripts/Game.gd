@@ -3,7 +3,10 @@ extends Node3D
 const BOT_COUNT := 5
 const ROUND_LENGTH := 100.0
 const PLAYER_SPEED := 6.2
-const LOOK_SENS := 0.0022
+var look_sens := 0.0022
+const SETTINGS_PATH := "user://restrike_settings.cfg"
+const PROFILE_PATH := "user://restrike_profile.cfg"
+var result_saved := false
 
 var player: CharacterBody3D
 var camera: Camera3D
@@ -45,6 +48,7 @@ var material_cache: Dictionary = {}
 
 func _ready() -> void:
 	mobile_mode = OS.has_feature("android") or OS.has_feature("web_android")
+	_load_game_settings()
 	_build_world()
 	_build_player()
 	_build_bots()
@@ -374,6 +378,7 @@ func _process(delta: float) -> void:
 	_update_hud()
 	if time_left <= 0.0:
 		message_label.text = "ROUND COMPLETE  •  ELIMINATIONS: %d" % score
+		_save_match_result(false)
 
 func _physics_process(delta: float) -> void:
 	if not is_instance_valid(player):
@@ -471,6 +476,7 @@ func _damage_bot(bot: CharacterBody3D) -> void:
 				_start_next_wave()
 			else:
 				message_label.text = "ALL WAVES CLEARED  •  ROUND COMPLETE"
+				_save_match_result(true)
 	else:
 		bot.set_meta("hp", hp)
 		message_label.text = "HIT  •  %d HP LEFT" % hp
@@ -549,6 +555,22 @@ func _unhandled_input(event: InputEvent) -> void:
 			_rotate_view(event.relative)
 
 func _rotate_view(relative: Vector2) -> void:
-	player.rotate_y(-relative.x * LOOK_SENS)
-	camera.rotate_x(-relative.y * LOOK_SENS)
+	player.rotate_y(-relative.x * look_sens)
+	camera.rotate_x(-relative.y * look_sens)
+
+func _load_game_settings() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(SETTINGS_PATH) == OK:
+		look_sens = float(cfg.get_value("controls", "sensitivity", 0.0022))
+
+func _save_match_result(won: bool) -> void:
+	if result_saved:
+		return
+	result_saved = true
+	var cfg := ConfigFile.new()
+	cfg.load(PROFILE_PATH)
+	cfg.set_value("stats", "matches", int(cfg.get_value("stats", "matches", 0)) + 1)
+	cfg.set_value("stats", "wins", int(cfg.get_value("stats", "wins", 0)) + (1 if won else 0))
+	cfg.set_value("stats", "eliminations", int(cfg.get_value("stats", "eliminations", 0)) + score)
+	cfg.save(PROFILE_PATH)
 	camera.rotation.x = clampf(camera.rotation.x, deg_to_rad(-82), deg_to_rad(82))
