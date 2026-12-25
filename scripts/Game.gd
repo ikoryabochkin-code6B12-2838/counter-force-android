@@ -34,6 +34,10 @@ var message_label: Label
 var fire_button: Button
 var muzzle_light: OmniLight3D
 var muzzle_timer: Timer
+var weapon_model: MeshInstance3D
+var weapon_rest_position := Vector3.ZERO
+var weapon_bob_clock := 0.0
+var weapon_recoil := 0.0
 var fire_held := false
 var sprint_held := false
 var crouch_held := false
@@ -164,6 +168,8 @@ func _build_player() -> void:
 	weapon_mesh.size = Vector3(0.16, 0.16, 0.62)
 	weapon.mesh = weapon_mesh
 	weapon.position = Vector3(0.28, -0.24, -0.52)
+	weapon_model = weapon
+	weapon_rest_position = weapon.position
 	var weapon_mat := StandardMaterial3D.new()
 	weapon_mat.albedo_color = Color("#202a32")
 	weapon_mat.metallic = 0.72
@@ -398,6 +404,14 @@ func _physics_process(delta: float) -> void:
 	else:
 		player.velocity.y = -0.5
 	player.move_and_slide()
+	var movement_amount := Vector2(player.velocity.x, player.velocity.z).length()
+	if movement_amount > 0.2:
+		weapon_bob_clock += delta * (14.0 if speed > PLAYER_SPEED else 9.0)
+	var bob := Vector3(sin(weapon_bob_clock) * 0.012, absf(cos(weapon_bob_clock)) * 0.014, 0.0) if movement_amount > 0.2 else Vector3.ZERO
+	weapon_recoil = move_toward(weapon_recoil, 0.0, delta * 0.48)
+	if is_instance_valid(weapon_model):
+		var weapon_target := weapon_rest_position + bob + Vector3(0, 0, weapon_recoil)
+		weapon_model.position = weapon_model.position.lerp(weapon_target, delta * 10.0)
 	_update_bots(delta)
 
 func _update_bots(delta: float) -> void:
@@ -432,6 +446,7 @@ func _try_fire() -> void:
 			_reload()
 		return
 	ammo -= 1
+	weapon_recoil = 0.055
 	if is_instance_valid(muzzle_light):
 		muzzle_light.light_energy = 2.0
 		muzzle_timer.start()
