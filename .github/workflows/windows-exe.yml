@@ -1,0 +1,49 @@
+name: Build RESTRIKE Windows EXE
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restrike-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Windows export templates
+        run: |
+          apt-get update
+          apt-get install -y curl unzip zip
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
+          curl -L --fail -o /tmp/godot-templates.tpz https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
+          unzip -q /tmp/godot-templates.tpz -d /tmp/godot-templates
+          cp /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
+
+      - name: Import project
+        run: godot --headless --editor --path . --quit
+
+      - name: Export Windows executable
+        run: |
+          mkdir -p build
+          godot --headless --path . --export-release "Windows Desktop" build/RESTRIKE.exe
+          test -s build/RESTRIKE.exe
+          test -s build/RESTRIKE.pck
+          cd build
+          zip -9 RESTRIKE-Windows.zip RESTRIKE.exe RESTRIKE.pck
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RESTRIKE-Windows-PC
+          path: build/RESTRIKE-Windows.zip
+          if-no-files-found: error
+          retention-days: 14
