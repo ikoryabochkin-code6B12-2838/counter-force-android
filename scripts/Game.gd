@@ -32,6 +32,7 @@ var message_label: Label
 var fire_button: Button
 var fire_held := false
 var mobile_mode := false
+var material_cache: Dictionary = {}
 
 func _ready() -> void:
 	mobile_mode = OS.has_feature("android") or OS.has_feature("web_android")
@@ -110,10 +111,23 @@ func _box(label: String, pos: Vector3, size: Vector3, tint: Color) -> void:
 	var box := BoxMesh.new()
 	box.size = size
 	mesh.mesh = box
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = tint
-	mat.roughness = 0.86
-	mesh.material_override = mat
+	var material_key := tint.to_html()
+	if not material_cache.has(material_key):
+		var noise := FastNoiseLite.new()
+		noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+		noise.frequency = 0.075
+		noise.fractal_octaves = 3
+		var texture := NoiseTexture2D.new()
+		texture.width = 96
+		texture.height = 96
+		texture.seamless = true
+		texture.noise = noise
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = tint
+		mat.albedo_texture = texture
+		mat.roughness = 0.9
+		material_cache[material_key] = mat
+	mesh.material_override = material_cache[material_key]
 	body.add_child(mesh)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
