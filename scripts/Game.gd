@@ -167,6 +167,8 @@ func _build_world() -> void:
 		var z := -21.0 + float(i / 4) * 20.0
 		_box("Pillar_%02d" % i, Vector3(x, 1.5, z), Vector3(1.2, 3, 1.2), Color("#343f46"))
 	_build_map_details(ground_tint, cover_tint)
+	_build_nature_and_sky()
+	_build_street_lamps()
 
 
 func _build_map_lighting() -> void:
@@ -227,6 +229,126 @@ func _build_map_details(ground_tint: Color, cover_tint: Color) -> void:
 		var z := -19.0 + float((i * 5) % 9) * 4.6
 		if absf(x) > 5.0 or absf(z) > 5.0:
 			_add_prop("Ground detail %d" % i, Vector3(x, 0.12, z), Vector3(0.55, 0.22, 0.42), ground_tint.darkened(0.22), "rock")
+
+
+func _build_nature_and_sky() -> void:
+	# Soft volumetric-looking cloud clusters above the arena.
+	for i in range(7):
+		var x := -34.0 + float(i) * 11.0
+		var z := -30.0 if i % 2 == 0 else 30.0
+		var y := 19.0 + float(i % 3) * 2.2
+		_add_cloud(Vector3(x, y, z), 1.0 + float(i % 3) * 0.18)
+	# Trees and shrubs stay near the outer boundary so combat lanes remain clear.
+	for i in range(12):
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var z := -22.0 + float(i / 2) * 8.0
+		var x := side * (23.0 + float(i % 3) * 0.8)
+		if selected_map == "frost":
+			_add_pine(Vector3(x, 0.0, z), 0.82 + float(i % 4) * 0.12, Color("#547b8b"))
+		elif selected_map == "ruins":
+			_add_desert_plant(Vector3(x, 0.0, z), 0.8 + float(i % 3) * 0.16)
+		else:
+			_add_tree(Vector3(x, 0.0, z), 0.85 + float(i % 4) * 0.12)
+	# Smaller vegetation and ground cover.
+	for i in range(26):
+		var x := -23.0 + float((i * 9) % 13) * 3.7
+		var z := -22.0 + float((i * 7) % 12) * 3.8
+		if absf(x) > 19.0 or absf(z) > 20.0:
+			if selected_map == "frost":
+				_add_prop("Snow mound %d" % i, Vector3(x, 0.18, z), Vector3(0.7, 0.32, 0.65), Color("#c6dce1"), "rock")
+			elif selected_map == "ruins":
+				_add_desert_plant(Vector3(x, 0.0, z), 0.42)
+			else:
+				_add_shrub(Vector3(x, 0.0, z), 0.55 + float(i % 3) * 0.12)
+
+func _build_street_lamps() -> void:
+	var lamp_tint := Color("#e8d9a8") if selected_map != "frost" else Color("#b9e6f4")
+	for i in range(8):
+		var x := -21.0 + float(i % 4) * 14.0
+		var z := -18.0 if i < 4 else 18.0
+		_add_prop("Lamp post %d" % i, Vector3(x, 3.0, z), Vector3(0.14, 6.0, 0.14), Color("#202a30"))
+		_add_prop("Lamp arm %d" % i, Vector3(x + 0.65, 5.75, z), Vector3(1.35, 0.12, 0.12), Color("#202a30"))
+		_add_prop("Lamp shade %d" % i, Vector3(x + 1.18, 5.62, z), Vector3(0.55, 0.18, 0.42), Color("#303c42"))
+		_add_prop("Lamp bulb %d" % i, Vector3(x + 1.18, 5.48, z), Vector3(0.28, 0.12, 0.28), lamp_tint, "box", true)
+		if graphics_preset >= 1:
+			var lamp := OmniLight3D.new()
+			lamp.position = Vector3(x + 1.18, 5.25, z)
+			lamp.light_color = lamp_tint
+			lamp.light_energy = 0.65 if graphics_preset == 1 else 1.0
+			lamp.omni_range = 7.0 if graphics_preset == 1 else 10.0
+			lamp.shadow_enabled = graphics_preset == 2 and i % 2 == 0
+			add_child(lamp)
+
+func _add_tree(pos: Vector3, scale_factor: float, leaf_color: Color = Color("#426b4b")) -> void:
+	var trunk := MeshInstance3D.new()
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.16
+	trunk_mesh.bottom_radius = 0.28
+	trunk_mesh.height = 3.0
+	trunk.mesh = trunk_mesh
+	trunk.position = pos + Vector3(0, 1.5 * scale_factor, 0)
+	trunk.scale = Vector3.ONE * scale_factor
+	trunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if graphics_preset >= 1 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color("#594331")
+	bark.roughness = 1.0
+	trunk.material_override = bark
+	add_child(trunk)
+	for j in range(3):
+		var crown := MeshInstance3D.new()
+		var crown_mesh := SphereMesh.new()
+		crown_mesh.radius = 1.25 - float(j) * 0.16
+		crown_mesh.height = 2.0
+		crown.mesh = crown_mesh
+		crown.position = pos + Vector3(0, (2.8 + float(j) * 0.55) * scale_factor, 0)
+		crown.scale = Vector3(1.0, 0.92, 1.0) * scale_factor
+		crown.cast_shadow = trunk.cast_shadow
+		var leaves := StandardMaterial3D.new()
+		leaves.albedo_color = leaf_color.lightened(float(j) * 0.045)
+		leaves.roughness = 0.94
+		crown.material_override = leaves
+		add_child(crown)
+
+func _add_pine(pos: Vector3, scale_factor: float, leaf_color: Color) -> void:
+	var trunk := MeshInstance3D.new()
+	var trunk_mesh := CylinderMesh.new()
+	trunk_mesh.top_radius = 0.08
+	trunk_mesh.bottom_radius = 0.2
+	trunk_mesh.height = 2.0
+	trunk.mesh = trunk_mesh
+	trunk.position = pos + Vector3(0, scale_factor, 0)
+	trunk.scale = Vector3.ONE * scale_factor
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color("#4d5551")
+	trunk.material_override = bark
+	add_child(trunk)
+	for j in range(3):
+		_add_prop("Pine crown", pos + Vector3(0, (1.5 + float(j) * 0.85) * scale_factor, 0), Vector3((1.15 - float(j) * 0.2) * scale_factor, 1.65 * scale_factor, (1.15 - float(j) * 0.2) * scale_factor), leaf_color.lightened(float(j) * 0.05), "cone")
+
+func _add_desert_plant(pos: Vector3, scale_factor: float) -> void:
+	_add_prop("Desert scrub", pos + Vector3(0, 0.42 * scale_factor, 0), Vector3(0.24 * scale_factor, 0.85 * scale_factor, 0.24 * scale_factor), Color("#657044"))
+	for side in [-1.0, 1.0]:
+		_add_prop("Dry branch", pos + Vector3(side * 0.24 * scale_factor, 0.48 * scale_factor, 0), Vector3(0.12 * scale_factor, 0.62 * scale_factor, 0.12 * scale_factor), Color("#8d8656"), "cone")
+
+func _add_shrub(pos: Vector3, scale_factor: float) -> void:
+	for j in range(3):
+		_add_prop("Leafy shrub", pos + Vector3((float(j) - 1.0) * 0.28 * scale_factor, 0.28 * scale_factor, 0), Vector3(0.42 * scale_factor, 0.62 * scale_factor, 0.42 * scale_factor), Color("#456b48").lightened(float(j) * 0.07), "rock")
+
+func _add_cloud(pos: Vector3, scale_factor: float) -> void:
+	for j in range(4):
+		var cloud := MeshInstance3D.new()
+		var cloud_mesh := SphereMesh.new()
+		cloud_mesh.radius = 1.0
+		cloud_mesh.height = 1.5
+		cloud.mesh = cloud_mesh
+		cloud.position = pos + Vector3((float(j) - 1.5) * 1.25 * scale_factor, sin(float(j) * 1.4) * 0.35, cos(float(j) * 1.2) * 0.32)
+		cloud.scale = Vector3(1.8, 0.72, 0.92) * scale_factor
+		var cloud_mat := StandardMaterial3D.new()
+		cloud_mat.albedo_color = Color("#e4edf0") if selected_map != "ruins" else Color("#d7b995")
+		cloud_mat.roughness = 1.0
+		cloud.material_override = cloud_mat
+		cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(cloud)
 
 func _add_prop(label: String, pos: Vector3, dimensions: Vector3, tint: Color, shape_kind: String = "box", emissive: bool = false) -> void:
 	var prop := MeshInstance3D.new()
