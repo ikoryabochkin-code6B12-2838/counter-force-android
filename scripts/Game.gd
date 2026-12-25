@@ -39,7 +39,6 @@ var weapon_rest_position := Vector3.ZERO
 var weapon_bob_clock := 0.0
 var weapon_recoil := 0.0
 var fire_held := false
-var sprint_held := false
 var crouch_held := false
 var mobile_mode := false
 var material_cache: Dictionary = {}
@@ -320,14 +319,6 @@ func _build_hud() -> void:
 	jump_btn.anchor_bottom = 1.0
 	jump_btn.pressed.connect(_jump)
 
-	var sprint_btn := _make_button("SPRINT", Vector2(-270, -275), Vector2(100, 54), root)
-	sprint_btn.anchor_left = 1.0
-	sprint_btn.anchor_right = 1.0
-	sprint_btn.anchor_top = 1.0
-	sprint_btn.anchor_bottom = 1.0
-	sprint_btn.button_down.connect(func(): sprint_held = true)
-	sprint_btn.button_up.connect(func(): sprint_held = false)
-
 	var crouch_btn := _make_button("CROUCH", Vector2(-270, -210), Vector2(100, 48), root)
 	crouch_btn.anchor_left = 1.0
 	crouch_btn.anchor_right = 1.0
@@ -336,7 +327,7 @@ func _build_hud() -> void:
 	crouch_btn.button_down.connect(func(): crouch_held = true)
 	crouch_btn.button_up.connect(func(): crouch_held = false)
 
-	var hint := _label("MOVE: WASD / LEFT TOUCH     LOOK: MOUSE / RIGHT TOUCH", 12, Color("#93a9b9"))
+	var hint := _label("MOVE: WASD / LEFT TOUCH     SHIFT: QUIET WALK     LOOK: MOUSE / RIGHT TOUCH", 12, Color("#93a9b9"))
 	hint.position = Vector2(18, 728)
 	root.add_child(hint)
 
@@ -390,13 +381,14 @@ func _physics_process(delta: float) -> void:
 	var direction := (player.transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
 	var speed := PLAYER_SPEED
 	var crouching := crouch_held or Input.is_key_pressed(KEY_CTRL)
+	var quiet_walking := Input.is_key_pressed(KEY_SHIFT)
 	player_capsule.height = 1.25 if crouching else 1.9
 	player_collision.position.y = -0.28 if crouching else 0.0
 	camera.position.y = 0.28 if crouching else 0.58
 	if crouching:
 		speed *= 0.55
-	elif Input.is_key_pressed(KEY_SHIFT) or sprint_held:
-		speed *= 1.35
+	elif quiet_walking:
+		speed *= 0.62
 	player.velocity.x = direction.x * speed
 	player.velocity.z = direction.z * speed
 	if not player.is_on_floor():
