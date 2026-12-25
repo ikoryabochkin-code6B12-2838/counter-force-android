@@ -9,7 +9,11 @@ const ITEMS := [
 	{"id":"neon_grid","name":"NEON GRID","kind":"GLOVES","rarity":"LEGENDARY","color":Color("#56d6c8"),"description":"Яркие бирюзовые акценты."},
 	{"id":"carbon_weave","name":"CARBON WEAVE","kind":"GLOVES","rarity":"RARE","color":Color("#343c49"),"description":"Тёмная текстура с графитовым оттенком."},
 	{"id":"signal_red","name":"SIGNAL RED","kind":"BACKPACK","rarity":"UNCOMMON","color":Color("#bd5550"),"description":"Красный сигнальный акцент."},
-	{"id":"night_kit","name":"NIGHT KIT","kind":"BACKPACK","rarity":"EPIC","color":Color("#313b61"),"description":"Тёмный комплект с синими деталями."}
+	{"id":"night_kit","name":"NIGHT KIT","kind":"BACKPACK","rarity":"EPIC","color":Color("#313b61"),"description":"Тёмный комплект с синими деталями."},
+	{"id":"storm_gloves","name":"STORM GRIP","kind":"GLOVES","rarity":"UNCOMMON","color":Color("#536b83"),"description":"Перчатки с холодными серо-синими акцентами."},
+	{"id":"ember_gloves","name":"EMBER TOUCH","kind":"GLOVES","rarity":"EPIC","color":Color("#b95d42"),"description":"Перчатки с тёплыми огненными оттенками."},
+	{"id":"field_agent","name":"FIELD SPECIALIST","kind":"AGENT","rarity":"RARE","color":Color("#526c5b"),"description":"Практичная полевая форма агента."},
+	{"id":"urban_agent","name":"URBAN OPERATIVE","kind":"AGENT","rarity":"LEGENDARY","color":Color("#586779"),"description":"Городской образ с контрастными деталями."}
 ]
 
 var selected_id := "urban_ops"
@@ -79,7 +83,7 @@ func _build_ui() -> void:
 	left_box.add_theme_constant_override("separation", 12)
 	left.add_child(left_box)
 	var subtitle := Label.new()
-	subtitle.text = "COSMETIC ITEMS  •  8 UNLOCKED"
+	subtitle.text = "COSMETIC ITEMS  •  %d UNLOCKED" % ITEMS.size()
 	subtitle.add_theme_color_override("font_color", Color("#8caabd"))
 	subtitle.add_theme_font_size_override("font_size", 13)
 	left_box.add_child(subtitle)
