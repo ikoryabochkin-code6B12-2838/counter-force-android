@@ -71,6 +71,7 @@ func _build_ui() -> void:
 	graphics_option.add_item("PERFORMANCE", 0)
 	graphics_option.add_item("BALANCED", 1)
 	graphics_option.add_item("QUALITY", 2)
+	graphics_option.select(1)
 	graphics_option.item_selected.connect(_on_graphics_changed)
 	controls.add_child(graphics_option)
 	var hint := _value_label()
