@@ -364,9 +364,7 @@ func _try_fire() -> void:
 	var query := PhysicsRayQueryParameters3D.create(camera.global_position, camera.global_position - camera.global_transform.basis.z * 120.0)
 	query.exclude = [player]
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if hit and hit.collider is CharacterBody3D and hit.collider != player and hit.collider.is_in_group(""):
-		_damage_bot(hit.collider)
-	elif hit:
+	if hit:
 		for bot in bots:
 			if is_instance_valid(bot) and bot == hit.collider:
 				_damage_bot(bot)
