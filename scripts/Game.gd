@@ -96,7 +96,11 @@ func _build_world() -> void:
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color("#9bb4c7")
-	environment.ambient_light_energy = 0.4 if graphics_preset == 0 else (0.72 if graphics_preset == 2 else 0.55)
+	environment.ambient_light_energy = 0.42 if graphics_preset == 0 else (0.78 if graphics_preset == 2 else 0.58)
+	environment.ssao_enabled = graphics_preset >= 1
+	environment.ssao_radius = 1.4 if graphics_preset == 2 else 0.8
+	environment.ssao_intensity = 2.0 if graphics_preset == 2 else 1.0
+	environment.glow_enabled = graphics_preset == 2
 	environment.fog_enabled = true
 	environment.fog_light_color = Color("#9aa9a6")
 	environment.fog_density = (0.004 if graphics_preset == 0 else (0.008 if graphics_preset == 2 else 0.006)) if selected_map != "frost" else (0.008 if graphics_preset == 0 else 0.012)
@@ -111,8 +115,11 @@ func _build_world() -> void:
 	var sun := DirectionalLight3D.new()
 	sun.rotation_degrees = Vector3(-48, -32, 0)
 	sun.light_energy = 1.35
-	sun.shadow_enabled = graphics_preset > 0
-	sun.directional_shadow_max_distance = 55.0 if graphics_preset == 2 else 35.0
+	sun.shadow_enabled = graphics_preset >= 1
+	sun.directional_shadow_max_distance = 85.0 if graphics_preset == 2 else 42.0
+	sun.shadow_bias = 0.035 if graphics_preset == 2 else 0.055
+	sun.shadow_normal_bias = 1.2 if graphics_preset == 2 else 1.8
+	sun.light_angular_distance = 0.35 if graphics_preset == 2 else 0.0
 	add_child(sun)
 
 	_box("Ground", Vector3(0, -0.5, 0), Vector3(54, 1, 54), ground_tint)
@@ -151,6 +158,84 @@ func _build_world() -> void:
 		var x := -21.0 + float(i % 4) * 14.0
 		var z := -21.0 + float(i / 4) * 20.0
 		_box("Pillar_%02d" % i, Vector3(x, 1.5, z), Vector3(1.2, 3, 1.2), Color("#343f46"))
+	_build_map_details(ground_tint, cover_tint)
+
+
+func _build_map_details(ground_tint: Color, cover_tint: Color) -> void:
+	# Decorative perimeter, layered structures and landmark silhouettes.
+	for i in range(8):
+		var x := -21.0 + float(i) * 6.0
+		_add_prop("Perimeter light %d" % i, Vector3(x, 2.5, -25.8), Vector3(0.16, 4.8, 0.16), Color("#26343a"), "box")
+		_add_prop("Perimeter lamp %d" % i, Vector3(x, 4.95, -25.8), Vector3(0.42, 0.18, 0.42), Color("#f2d99b"), "box", true)
+	if selected_map == "frost":
+		# Frost Depot: loading bays, icy berms and cold industrial landmarks.
+		for i in range(4):
+			var x := -18.0 + float(i) * 12.0
+			_box("Frost loading bay %d" % i, Vector3(x, 1.4, -22.5), Vector3(5.0, 2.8, 1.0), Color("#526f7e"))
+			_add_prop("Frost roof beam %d" % i, Vector3(x, 2.95, -22.5), Vector3(5.4, 0.18, 1.3), Color("#9bb8c4"))
+		for i in range(18):
+			var x := -23.0 + float(i % 6) * 9.0
+			var z := -14.0 + float(i / 6) * 13.0
+			_add_prop("Ice shard %d" % i, Vector3(x, 0.65, z), Vector3(0.45, 1.3, 0.45), Color("#b9dce5"), "cone")
+		_add_prop("Cold storage tower", Vector3(0, 5.0, -25.0), Vector3(4.0, 10.0, 4.0), Color("#435d6a"))
+	elif selected_map == "ruins":
+		# Dust Ruins: broken walls, pillars and weathered stone fragments.
+		for i in range(5):
+			var x := -20.0 + float(i) * 10.0
+			_box("Ruins wall fragment %d" % i, Vector3(x, 1.0 + float(i % 2) * 0.45, -23.0), Vector3(3.2, 2.0 + float(i % 2), 0.7), Color("#8d7659"))
+			_add_prop("Ruins column %d" % i, Vector3(x, 2.0, 22.5), Vector3(0.8, 4.0, 0.8), Color("#b09a78"))
+		for i in range(14):
+			var x := -22.0 + float(i % 7) * 7.0
+			var z := -12.0 + float(i / 7) * 24.0
+			_add_prop("Stone debris %d" % i, Vector3(x, 0.28, z), Vector3(1.0, 0.55, 0.8), Color("#927b60"), "rock")
+		_add_prop("Ruins arch left", Vector3(-5.0, 2.2, -21.0), Vector3(0.7, 4.4, 0.7), Color("#aa9270"))
+		_add_prop("Ruins arch right", Vector3(5.0, 2.2, -21.0), Vector3(0.7, 4.4, 0.7), Color("#aa9270"))
+		_add_prop("Ruins arch top", Vector3(0.0, 4.3, -21.0), Vector3(10.7, 0.7, 0.8), Color("#aa9270"))
+	else:
+		# Training Yard: stacked containers, painted lane pads and metal gantries.
+		for i in range(4):
+			var x := -18.0 + float(i) * 12.0
+			_box("Yard container stack %d" % i, Vector3(x, 2.55, 10.0), Vector3(5.0, 2.3, 2.6), Color("#315b70") if i % 2 == 0 else Color("#786047"))
+			_add_prop("Yard container rib %d" % i, Vector3(x, 2.55, 8.65), Vector3(4.7, 1.9, 0.08), Color("#a6b1b0"))
+		for i in range(10):
+			var x := -22.0 + float(i) * 4.8
+			_add_prop("Yard bollard %d" % i, Vector3(x, 0.55, -3.0), Vector3(0.28, 1.1, 0.28), Color("#d4b76c"))
+	# Scattered low-profile props make the floor less empty without blocking paths.
+	for i in range(16):
+		var x := -22.0 + float((i * 7) % 11) * 4.2
+		var z := -19.0 + float((i * 5) % 9) * 4.6
+		if absf(x) > 5.0 or absf(z) > 5.0:
+			_add_prop("Ground detail %d" % i, Vector3(x, 0.12, z), Vector3(0.55, 0.22, 0.42), ground_tint.darkened(0.22), "rock")
+
+func _add_prop(label: String, pos: Vector3, dimensions: Vector3, tint: Color, shape_kind: String = "box", emissive: bool = false) -> void:
+	var prop := MeshInstance3D.new()
+	prop.name = label
+	if shape_kind == "cone":
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = 0.0
+		mesh.bottom_radius = dimensions.x
+		mesh.height = dimensions.y
+		prop.mesh = mesh
+	elif shape_kind == "rock":
+		var mesh := SphereMesh.new()
+		mesh.radius = 0.5
+		mesh.height = 0.55
+		prop.mesh = mesh
+	else:
+		var mesh := BoxMesh.new()
+		mesh.size = dimensions
+		prop.mesh = mesh
+	prop.position = pos
+	prop.scale = Vector3.ONE if shape_kind != "rock" else Vector3(dimensions.x, dimensions.y, dimensions.z)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = tint
+	mat.roughness = 0.88
+	if emissive:
+		mat.emission_enabled = true
+		mat.emission = tint
+		mat.emission_energy_multiplier = 1.4
+	prop.material_override = mat
+	add_child(prop)
 
 func _box(label: String, pos: Vector3, size: Vector3, tint: Color) -> void:
 	var body := StaticBody3D.new()
