@@ -12,6 +12,9 @@ var health := 100
 var ammo := 30
 var reserve := 90
 var score := 0
+var wave := 1
+var wave_pending := false
+var wave_label: Label
 var time_left := ROUND_LENGTH
 var reloading := false
 var joystick := Vector2.ZERO
@@ -205,6 +208,9 @@ func _build_hud() -> void:
 	timer_label = _label("01:40", 19, Color("#d8e8ef"))
 	timer_label.position = Vector2(285, 12)
 	top.add_child(timer_label)
+	wave_label = _label("WAVE 1 / 3", 14, Color("#7fd4e8"))
+	wave_label.position = Vector2(150, 17)
+	top.add_child(wave_label)
 
 	var bottom := Panel.new()
 	bottom.position = Vector2(18, 650)
@@ -305,8 +311,11 @@ func _physics_process(delta: float) -> void:
 	else:
 		input_dir = Input.get_vector("move_left", "move_right", "move_forward", "move_back")
 	var direction := (player.transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
-	player.velocity.x = direction.x * PLAYER_SPEED
-	player.velocity.z = direction.z * PLAYER_SPEED
+	var speed := PLAYER_SPEED
+	if Input.is_key_pressed(KEY_SHIFT):
+		speed *= 1.35
+	player.velocity.x = direction.x * speed
+	player.velocity.z = direction.z * speed
 	if not player.is_on_floor():
 		player.velocity.y -= 22.0 * delta
 	else:
@@ -367,10 +376,30 @@ func _damage_bot(bot: CharacterBody3D) -> void:
 		score += 1
 		message_label.text = "TARGET ELIMINATED"
 		if bots.is_empty():
-			message_label.text = "ALL HOSTILES CLEARED  •  ROUND COMPLETE"
+			if wave < 3:
+				message_label.text = "WAVE CLEARED  •  PREPARE FOR NEXT WAVE"
+				_start_next_wave()
+			else:
+				message_label.text = "ALL WAVES CLEARED  •  ROUND COMPLETE"
 	else:
 		bot.set_meta("hp", hp)
 		message_label.text = "HIT  •  %d HP LEFT" % hp
+
+func _start_next_wave() -> void:
+	if wave_pending:
+		return
+	wave_pending = true
+	await get_tree().create_timer(3.0).timeout
+	if time_left <= 0.0 or not is_instance_valid(player):
+		wave_pending = false
+		return
+	wave += 1
+	wave_label.text = "WAVE %d / 3" % wave
+	var spots := [Vector3(-17, 1, -18), Vector3(17, 1, -18), Vector3(-17, 1, 16), Vector3(17, 1, 16), Vector3(0, 1, -21)]
+	for spot in spots:
+		_spawn_bot(spot)
+	wave_pending = false
+	message_label.text = "WAVE %d  •  HOSTILES INBOUND" % wave
 
 func _reload() -> void:
 	if reloading or ammo >= 30 or reserve <= 0:
@@ -400,6 +429,8 @@ func _update_hud() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_rotate_view(event.relative)
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		fire_held = event.pressed
 	elif event is InputEventKey and event.pressed:
 		if event.keycode == KEY_R:
 			_reload()
